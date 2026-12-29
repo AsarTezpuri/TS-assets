@@ -70,11 +70,11 @@ Every mutation carries a stable unique operation ID, expected registry revision,
 
 ## L8 — Bulk and date-scoped operations
 
-Bulk/date-scoped operations are supported as orchestrations of independent per-asset operations, not as atomic transactions.
+Bulk/date-scoped operations are supported as orchestrations of independent per-asset operations, not as atomic transactions. The immutable frozen manifest is separate from a mutable bulk-result snapshot at `operations/bulk-results/{manifest_id}.json`; result revisions are guarded by pawn-storage and historical changes are preserved in audit evidence.
 - Freeze the complete target set and a full dependency-graph snapshot into a manifest containing Asset IDs, expected revisions, and a manifest digest before execution. Canonical digest input is the manifest JSON object excluding `manifest_digest`, UTF-8 encoded from JSON with lexicographically sorted object keys, no insignificant whitespace (`separators=(',', ':')`), Unicode preserved, and arrays kept in their specified canonical order. `target_assets` is sorted by Asset ID; `dependency_snapshot` is sorted by `(dependent_asset_id, reference_id, kind)`. SHA-256 of those bytes is `manifest_digest`.
 - Each asset has its own operation ID and outcome.
 - Permanent deletion still requires separate creator approval per asset/operation; no blanket bulk approval.
-- Report aggregate success/partial/failure and per-asset evidence.
+- Report aggregate success/partial/failure and per-asset evidence. A running result has no final aggregate outcome; a completed result has no pending assets. `success` requires every per-asset operation to reach `audit_committed`; `partial` covers mixed/partial outcomes; `failure` means every target failed before remote execution.
 - No asset may be silently omitted after manifest freeze. A stale revision fails that item and requires a new manifest.
 
 ## Implementation ownership and safety boundary
