@@ -273,7 +273,7 @@ class RegistryValidationTests(unittest.TestCase):
             state.mkdir(parents=True)
             required = (
                 "assets", "previews", "registry/records", "registry/indexes",
-                "registry/state", "audit", "operations/envelopes", "operations/manifests",
+                "registry/state", "audit", "operations/envelopes", "operations/manifests", "operations/bulk-results",
             )
             for relative in required:
                 (root / relative).mkdir(parents=True, exist_ok=True)
@@ -714,6 +714,45 @@ class RegistryValidationTests(unittest.TestCase):
             (root / "operations/bulk-results/manifest-0001.json").write_text(json.dumps(result), encoding="utf-8")
             errors = validate_registry.validate_bulk_results(root, {"manifest-0001": manifest}, {})
             self.assertTrue(any("aggregate_outcome does not match" in error for error in errors), errors)
+
+
+    def test_completed_bulk_result_accepts_exact_successful_operation_set(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "operations/bulk-results").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/bulk-result.schema.json",
+                            root / "operations/schemas/bulk-result.schema.json")
+            manifest = bulk_manifest_for([
+                {"asset_id": ASSET_ID, "expected_revision": 1},
+                {"asset_id": "ts-th.fu.mo.ni-bg-img-2912.0002", "expected_revision": 3},
+            ])
+            operations = {}
+            entries = []
+            for index, target in enumerate(manifest["target_assets"], start=1):
+                operation_id = f"op-bulk-000{index}"
+                operations[operation_id] = {
+                    "operation_id": operation_id, "status": "audit_committed",
+                    "lifecycle_evidence": {
+                        "asset_id": target["asset_id"],
+                        "bulk_manifest": {
+                            "manifest_id": manifest["manifest_id"],
+                            "manifest_digest": manifest["manifest_digest"],
+                        },
+                    },
+                }
+                entries.append({
+                    "asset_id": target["asset_id"], "operation_id": operation_id,
+                    "outcome": "success", "operation_status": "audit_committed",
+                })
+            result = bulk_result_for(manifest, entries)
+            (root / "operations/bulk-results/manifest-0001.json").write_text(
+                json.dumps(result), encoding="utf-8"
+            )
+            errors = validate_registry.validate_bulk_results(
+                root, {manifest["manifest_id"]: manifest}, operations
+            )
+            self.assertEqual(errors, [])
 
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
