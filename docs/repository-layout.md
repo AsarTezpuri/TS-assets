@@ -82,6 +82,7 @@ timestamps. Runtime validation and serialization remain in the reusable
 `pawn-storage` package. The schema is a document contract, not a second
 implementation of storage behavior.
 
+
 The read-only layout workflow checks the schema's exact required field set,
 field types, quota structure, status values, code-catalogue patterns, and
 repository-relative path constraint. The registry validator additionally
@@ -90,10 +91,11 @@ consistency, and upload-date conversion. Generic runtime models, guarded
 allocation, branch operations, and mutation invariants remain the
 responsibility of `pawn-storage`.
 
+
 ## Asset record document contract
 
 The canonical schema-version-1 asset record contract is defined by
-[`registry/schemas/asset-record.schema.json`](../registry/schemas/asset-record.schema.json).
+[registry/schemas/asset-record.schema.json](../registry/schemas/asset-record.schema.json).
 It mirrors the strict field set and nested structures of pawn-storage's
 AssetRecord model. Every field emitted by the runtime serializer is required;
 unknown top-level and nested fields are rejected. The schema is a static
@@ -106,6 +108,7 @@ duplicate review metadata, dependencies, operation identity and revision.
 
 This adds no live asset record or sample data. Production registry state,
 counters, quota reservations, binaries and previews remain uninitialized.
+
 
 ## Immutable audit event document contract
 
@@ -120,6 +123,7 @@ path. A repeated event ID is accepted only when the existing document matches
 the attempted event exactly; a content mismatch is an ID collision requiring
 review. Audit history is append-oriented and is not a substitute for current
 asset registry state. This schema creates no production audit entries.
+
 
 ## Asset identity and binary integrity validation
 
@@ -139,6 +143,7 @@ The validator is a read-only integrity gate. It does not allocate Asset IDs,
 initialize registration or serial counters, upload, repair, move, or delete
 production files.
 
+
 ## Durable Asset ID allocation state
 
 The project-specific high-water marks for Asset ID serials are defined by
@@ -151,6 +156,7 @@ The generic allocation and guarded persistence algorithm remains in
 `pawn-storage`. TS-assets stores the project-specific allocation state. No
 allocation document or production counters are initialized by this schema.
 
+
 ## Canonical date-sharded path enforcement
 
 The registry validator enforces the documented paths for original binaries,
@@ -160,6 +166,7 @@ year/month. The DDMM Asset ID segment is never used to infer a year.
 
 See [canonical path layout](operations/canonical-path-layout.md) for the
 complete contract and boundary cases.
+
 
 ## Project registration and code catalogues
 
