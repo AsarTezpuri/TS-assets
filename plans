@@ -108,9 +108,14 @@ Legend:
 
 ### Lifecycle evidence-contract approval gate
 
-The historical lifecycle/dependency milestone is recorded as merged, and the repository currently validates status values, primary/preview snapshot consistency, duplicate/self dependency references, and durable ID high-water marks. However, the available approval record does not define an exact metadata/evidence schema for dependency kinds and targets, transition history, creator approval, remote-absence proof, bulk/date deletion, or original/preview transition evidence.
+- [x] L1–L8 decisions approved on 2026-12-29 under the user's explicit delegation to the assistant.
+- [x] Normative contract recorded in `docs/operations/lifecycle-evidence-contract.md`.
+- [ ] Implement approved project-specific schemas and read-only evidence validation.
+- [ ] Implement negative fixtures for lifecycle, dependency, approval, remote-proof, partial-outcome, concurrency, and bulk invariants.
+- [ ] Complete pawn-storage engine implementation for trusted creator authentication, provider proof, CAS/idempotency, and recovery in its own repository after TS-assets contract validation.
+- [ ] Keep production initialisation and TaleSmith integration behind their separate explicit gates.
 
-Do not invent or add lifecycle fields, infer dependency semantics, or mark the full lifecycle checkpoint complete until that contract is explicitly defined and approved. Creator intervention for duplicate/deletion decisions remains a project constraint; the exact persisted approval evidence representation is still open.
+The approved contract is authoritative. Existing schemas/validators are not yet claimed to enforce the full contract.
 
 ### Registry, operation, and audit consistency
 - [x] Loop 010 — Registry/operation/audit consistency milestone recorded as merged.
