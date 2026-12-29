@@ -109,6 +109,12 @@ therefore does not assume that every reference is an Asset ID or reject
 external/story/scene references as missing. Full dependency-graph and
 delete-blocking semantics remain part of the lifecycle contract checkpoint.
 
+The historical lifecycle milestone does not provide an approved persisted schema
+for transition history, creator approval, remote-absence proof, bulk/date
+deletion, or original/preview transition evidence. Those fields and semantics
+must not be invented by the validator; define and approve that evidence contract
+before implementing full lifecycle-transition checks.
+
 ## Canonical path reconciliation
 
 The validator requires original assets, previews and registry records to use
