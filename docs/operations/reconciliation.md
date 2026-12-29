@@ -55,6 +55,7 @@ The reusable engine's mutation queue is process-local. Until distributed coordin
 
 This document creates no project registration, counters, reservations, registry records, audit entries, binaries or previews. It does not authorize production operations or activate a storage integration.
 
+
 ## Read-only integrity validation
 
 The repository validation workflow checks every present asset, audit event
@@ -81,6 +82,7 @@ Validation is read-only. It does not repair records, delete files, initialize
 registration or allocation state, or change quota reservations. A failed check
 blocks acceptance of the repository change and requires a reviewed correction.
 
+
 ## Durable serial allocation reconciliation
 
 The project-specific allocation document stores one high-water mark per
@@ -96,6 +98,7 @@ until the previous reservation is conclusively reconciled. This repository
 contains the document schema and read-only checks only; compare-and-swap,
 single-writer coordination and allocation mutation remain engine responsibilities.
 
+
 ## Canonical path reconciliation
 
 The validator requires original assets, previews and registry records to use
@@ -106,6 +109,7 @@ operation ID as the filename under `operations/envelopes/`.
 A misplaced document is an integrity failure, not a cue for automatic file
 movement. The creator/host must verify the authoritative metadata and remote
 bytes, then perform any approved relocation as a separately tracked operation.
+
 
 ## Project registration reconciliation
 
