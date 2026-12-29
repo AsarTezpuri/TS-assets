@@ -15,6 +15,7 @@
     "to_status",
     "expected_asset_revision",
     "request_fingerprint",
+    "reason",
     "approval",
     "objects"
   ],
@@ -68,6 +69,11 @@
     "request_fingerprint": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
     },
     "approval": {
       "oneOf": [
