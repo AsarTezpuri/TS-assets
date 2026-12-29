@@ -323,6 +323,26 @@ class RegistryValidationTests(unittest.TestCase):
             errors = validate_registry.validate_records(root)
             self.assertTrue(any("duplicate path claim" in error for error in errors), errors)
 
+    def test_duplicate_and_self_referential_dependencies_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schema_dir = root / "registry/schemas"
+            records_dir = root / "registry/records/2026/12"
+            schema_dir.mkdir(parents=True)
+            records_dir.mkdir(parents=True)
+            shutil.copyfile(ROOT / "registry/schemas/asset-record.schema.json",
+                            schema_dir / "asset-record.schema.json")
+            record = record_for(root)
+            record["dependencies"] = [
+                {"kind": "asset", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
+                {"kind": "asset", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
+                {"kind": "asset", "reference_id": ASSET_ID},
+            ]
+            (records_dir / f"{ASSET_ID}.json").write_text(json.dumps(record), encoding="utf-8")
+            errors = validate_registry.validate_records(root)
+            self.assertTrue(any("duplicate dependency reference" in error for error in errors), errors)
+            self.assertTrue(any("asset cannot depend on itself" in error for error in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()
