@@ -110,10 +110,11 @@ reported as conflicts and block automated lifecycle changes for the affected
 connected component; the validator never cascades or repairs dependencies.
 
 The validator enforces the dependency catalogue, local blocking-reference
-resolution, and blocking-cycle detection. Operation-specific checks that
-determine whether a dependent asset blocks a particular move/deletion, plus
-creator approval, remote-absence proof, original/preview transition evidence,
-and bulk manifest validation, remain in the next lifecycle-evidence phase.
+resolution, blocking-cycle detection, and operation-specific blocking-dependent
+checks for Active → Trash. Lifecycle operation evidence also binds creator
+approval, remote object classifications, expected revisions, and original/preview
+synchronisation. Provider authenticity remains the pawn-storage adapter's
+responsibility; complete frozen bulk-manifest reconciliation remains open.
 
 ## Canonical path reconciliation
 

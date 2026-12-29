@@ -45,6 +45,51 @@ def record_for(root: Path) -> dict:
     }
 
 
+
+def lifecycle_object(role: str, result: str, source="assets/source.bin", destination="assets/target.bin") -> dict:
+    absent = result == "intentionally_absent"
+    return {
+        "role": role, "result": result,
+        "provider_id": None if absent else "github-content",
+        "object_path": None if absent else (source if result == "absent_verified" else destination),
+        "source_path": None if absent else source,
+        "destination_path": None if absent or result == "absent_verified" else destination,
+        "byte_length": None if absent else 3,
+        "sha256": None if absent else hashlib.sha256(b"png").hexdigest(),
+        "verification_method": "not_applicable" if absent else "authenticated_exact_object_lookup",
+        "verified_at": "2026-12-29T10:00:00+05:30",
+        "provider_response_reference": "not_applicable" if absent else "response-0001",
+    }
+
+
+def lifecycle_envelope(record: dict, status="remote_verified", transition="trash_to_active") -> dict:
+    from_status, to_status = {
+        "active_to_trash": ("active", "trash"),
+        "trash_to_active": ("trash", "active"),
+        "trash_to_permanently_deleted": ("trash", "permanently_deleted"),
+    }[transition]
+    evidence = {
+        "schema_version": 1, "project_id": "talesmith",
+        "operation_id": "op-lifecycle-0001", "asset_id": record["asset_id"],
+        "transition": transition, "from_status": from_status, "to_status": to_status,
+        "expected_asset_revision": record["revision"],
+        "request_fingerprint": hashlib.sha256(b"request").hexdigest(),
+        "approval": None,
+        "objects": [
+            lifecycle_object("original", "absent_verified" if transition == "trash_to_permanently_deleted" else "present_verified"),
+            lifecycle_object("preview", "intentionally_absent" if record.get("preview_path") is None else
+                             ("absent_verified" if transition == "trash_to_permanently_deleted" else "present_verified")),
+        ],
+    }
+    return {
+        "schema_version": 1, "operation_id": "op-lifecycle-0001",
+        "project_id": "talesmith", "operation_type": "lifecycle",
+        "actor_id": "trusted-host", "created_at": "2026-12-29T10:00:00+05:30",
+        "updated_at": "2026-12-29T10:00:00+05:30", "status": status,
+        "revision": 1, "evidence_references": [], "lifecycle_evidence": evidence,
+    }
+
+
 class RegistryValidationTests(unittest.TestCase):
     def test_all_schema_families_are_valid(self):
         self.assertEqual(validate_registry.validate_schema_documents(ROOT), [])
@@ -365,6 +410,122 @@ class RegistryValidationTests(unittest.TestCase):
             (Path("first.json"), first), (Path("second.json"), second)
         ])
         self.assertTrue(any("blocking dependency cycle detected" in error for error in errors), errors)
+
+
+    def test_lifecycle_evidence_schema_is_valid(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads((ROOT / "operations/schemas/lifecycle-evidence.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        record = record_for(Path("."))
+        record["status"] = "trash"
+        envelope = lifecycle_envelope(record)
+        Draft202012Validator(schema).validate(envelope["lifecycle_evidence"])
+
+    def test_direct_active_to_permanent_deletion_is_rejected_by_schema(self):
+        from jsonschema import Draft202012Validator, ValidationError
+        schema = json.loads((ROOT / "operations/schemas/lifecycle-evidence.schema.json").read_text(encoding="utf-8"))
+        evidence = lifecycle_envelope(record_for(Path(".")))["lifecycle_evidence"]
+        evidence["transition"] = "trash_to_permanently_deleted"
+        evidence["from_status"] = "active"
+        evidence["to_status"] = "permanently_deleted"
+        with self.assertRaises(ValidationError):
+            Draft202012Validator(schema).validate(evidence)
+
+    def test_permanent_deletion_requires_approved_creator_evidence(self):
+        from jsonschema import Draft202012Validator, ValidationError
+        schema = json.loads((ROOT / "operations/schemas/lifecycle-evidence.schema.json").read_text(encoding="utf-8"))
+        record = record_for(Path("."))
+        record["status"] = "trash"
+        evidence = lifecycle_envelope(record, transition="trash_to_permanently_deleted")["lifecycle_evidence"]
+        with self.assertRaises(ValidationError):
+            Draft202012Validator(schema).validate(evidence)
+        evidence["approval"] = {
+            "approval_id": "approval-0001", "project_id": "talesmith",
+            "asset_id": record["asset_id"], "operation_id": evidence["operation_id"],
+            "transition": "trash_to_permanently_deleted",
+            "approver_identity": {"issuer": "https://identity.example", "subject": "creator-1"},
+            "decision": "approved", "approved_at": "2026-12-29T10:00:00+05:30",
+            "scope": "exact_asset_operation", "integrity_reference": "sha256:approval-proof",
+        }
+        Draft202012Validator(schema).validate(evidence)
+
+    def test_lifecycle_consistency_blocks_active_and_trash_dependents(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schema_dir = root / "operations/schemas"
+            records_dir = root / "registry/records/2026/12"
+            schema_dir.mkdir(parents=True)
+            records_dir.mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/lifecycle-evidence.schema.json",
+                            schema_dir / "lifecycle-evidence.schema.json")
+            target = record_for(root)
+            target["status"] = "active"
+            dependent = record_for(root)
+            dependent["asset_id"] = "ts-th.fu.mo.ni-bg-img-2912.0002"
+            dependent["stored_filename"] = dependent["asset_id"] + ".png"
+            dependent["repository_path"] = f"assets/2026/12/29/{dependent['asset_id']}.png"
+            dependent["dependencies"] = [{"kind": "blocking", "reference_id": target["asset_id"]}]
+            (records_dir / f"{target['asset_id']}.json").write_text(json.dumps(target), encoding="utf-8")
+            (records_dir / f"{dependent['asset_id']}.json").write_text(json.dumps(dependent), encoding="utf-8")
+            envelope = lifecycle_envelope(target, transition="active_to_trash")
+            errors = validate_registry.validate_lifecycle_consistency(root, {"project_id": "talesmith"}, {}, {envelope["operation_id"]: envelope})
+            self.assertTrue(any("blocked by active dependent" in error for error in errors), errors)
+
+    def test_lifecycle_remote_verified_requires_every_stored_object_verified(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/lifecycle-evidence.schema.json",
+                            root / "operations/schemas/lifecycle-evidence.schema.json")
+            record = record_for(root)
+            record["status"] = "trash"
+            path = root / "registry/records/2026/12" / f"{record['asset_id']}.json"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            envelope = lifecycle_envelope(record)
+            envelope["lifecycle_evidence"]["objects"][0]["result"] = "unknown"
+            errors = validate_registry.validate_lifecycle_consistency(root, {"project_id": "talesmith"}, {}, {envelope["operation_id"]: envelope})
+            self.assertTrue(any("original object is not verified" in error for error in errors), errors)
+
+
+    def test_permanent_deletion_approval_must_match_registered_creator(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/lifecycle-evidence.schema.json",
+                            root / "operations/schemas/lifecycle-evidence.schema.json")
+            record = record_for(root)
+            record["status"] = "trash"
+            (root / "registry/records/2026/12" / f"{record['asset_id']}.json").write_text(
+                json.dumps(record), encoding="utf-8"
+            )
+            envelope = lifecycle_envelope(record, transition="trash_to_permanently_deleted")
+            evidence = envelope["lifecycle_evidence"]
+            evidence["approval"] = {
+                "approval_id": "approval-0001", "project_id": "talesmith",
+                "asset_id": record["asset_id"], "operation_id": envelope["operation_id"],
+                "transition": "trash_to_permanently_deleted",
+                "approver_identity": {"issuer": "https://identity.example", "subject": "creator-1"},
+                "decision": "approved", "approved_at": "2026-12-29T10:00:00+05:30",
+                "scope": "exact_asset_operation", "integrity_reference": "sha256:approval-proof",
+            }
+            registration = {
+                "project_id": "talesmith",
+                "creator_identity": {"issuer": "https://identity.example", "subject": "creator-1"},
+            }
+            errors = validate_registry.validate_lifecycle_consistency(
+                root, registration, {}, {envelope["operation_id"]: envelope}
+            )
+            self.assertEqual(errors, [])
+
+    def test_lifecycle_operation_envelope_requires_lifecycle_evidence(self):
+        from jsonschema import Draft202012Validator, ValidationError
+        schema = json.loads((ROOT / "operations/schemas/operation-envelope.schema.json").read_text(encoding="utf-8"))
+        envelope = lifecycle_envelope(record_for(Path(".")))
+        del envelope["lifecycle_evidence"]
+        with self.assertRaises(ValidationError):
+            Draft202012Validator(schema).validate(envelope)
 
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:

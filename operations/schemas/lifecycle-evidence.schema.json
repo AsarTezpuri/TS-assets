@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/operations/schemas/lifecycle-evidence.schema.json",
+  "title": "Lifecycle Operation Evidence",
+  "description": "Project-specific immutable evidence bound to one lifecycle operation. Provider execution and identity authentication are performed by pawn-storage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_id",
+    "operation_id",
+    "asset_id",
+    "transition",
+    "from_status",
+    "to_status",
+    "expected_asset_revision",
+    "request_fingerprint",
+    "approval",
+    "objects"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$"
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$"
+    },
+    "asset_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+-(?:sh|[a-z]{2}(?:\\.[a-z]{2})*)-[a-z]{2}-[a-z]{3}-(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])\\.[0-9]{4,}$"
+    },
+    "transition": {
+      "type": "string",
+      "enum": [
+        "active_to_trash",
+        "trash_to_active",
+        "trash_to_permanently_deleted"
+      ]
+    },
+    "from_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "trash"
+      ]
+    },
+    "to_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "trash",
+        "permanently_deleted"
+      ]
+    },
+    "expected_asset_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "request_fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "approval": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/approval"
+        }
+      ]
+    },
+    "objects": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "$ref": "#/$defs/objectEvidence"
+      }
+    },
+    "bulk_manifest": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/bulkManifest"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "transition": {
+            "const": "active_to_trash"
+          }
+        },
+        "required": [
+          "transition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "from_status": {
+            "const": "active"
+          },
+          "to_status": {
+            "const": "trash"
+          },
+          "approval": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "transition": {
+            "const": "trash_to_active"
+          }
+        },
+        "required": [
+          "transition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "from_status": {
+            "const": "trash"
+          },
+          "to_status": {
+            "const": "active"
+          },
+          "approval": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "transition": {
+            "const": "trash_to_permanently_deleted"
+          }
+        },
+        "required": [
+          "transition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "from_status": {
+            "const": "trash"
+          },
+          "to_status": {
+            "const": "permanently_deleted"
+          },
+          "approval": {
+            "$ref": "#/$defs/approvedApproval"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issuer",
+        "subject"
+      ],
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approval_id",
+        "project_id",
+        "asset_id",
+        "operation_id",
+        "transition",
+        "approver_identity",
+        "decision",
+        "approved_at",
+        "scope",
+        "integrity_reference"
+      ],
+      "properties": {
+        "approval_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 63
+        },
+        "asset_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "transition": {
+          "const": "trash_to_permanently_deleted"
+        },
+        "approver_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "scope": {
+          "const": "exact_asset_operation"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "integrity_reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "approvedApproval": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/approval"
+        },
+        {
+          "properties": {
+            "decision": {
+              "const": "approved"
+            }
+          }
+        }
+      ]
+    },
+    "objectEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "result",
+        "provider_id",
+        "object_path",
+        "source_path",
+        "destination_path",
+        "byte_length",
+        "sha256",
+        "verification_method",
+        "verified_at",
+        "provider_response_reference"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "original",
+            "preview"
+          ]
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "present_verified",
+            "absent_verified",
+            "intentionally_absent",
+            "unknown"
+          ]
+        },
+        "provider_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "object_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "source_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "destination_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "byte_length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "verification_method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verified_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provider_response_reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "bulkManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_id",
+        "manifest_digest",
+        "target_count",
+        "target_asset_id",
+        "target_expected_revision"
+      ],
+      "properties": {
+        "manifest_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "manifest_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "target_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_asset_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_expected_revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
