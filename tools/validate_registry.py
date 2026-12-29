@@ -93,7 +93,7 @@ def _json_files(folder: Path) -> list[Path]:
     return sorted(p for p in folder.rglob("*.json") if p.is_file() and not p.name.endswith(".schema.json"))
 
 
-def validate_records(root: Path = ROOT) -> list[str]:
+def validate_records(root: Path = ROOT, timezone_name: str | None = None) -> list[str]:
     errors: list[str] = []
     schema_path = root / "registry/schemas/asset-record.schema.json"
     if not schema_path.is_file():
@@ -143,6 +143,13 @@ def validate_records(root: Path = ROOT) -> list[str]:
             local_date = record.get("upload_date_local")
             if uploaded is None:
                 errors.append(f"{rel(path, root)}: uploaded_at must be timezone-aware")
+            elif timezone_name:
+                try:
+                    actual_local_date = uploaded.astimezone(ZoneInfo(timezone_name)).date().isoformat()
+                    if actual_local_date != local_date:
+                        errors.append(f"{rel(path, root)}: upload_date_local does not match uploaded_at in project timezone")
+                except ZoneInfoNotFoundError:
+                    errors.append(f"project timezone is invalid: {timezone_name}")
             try:
                 parsed_date = date.fromisoformat(local_date)
             except (TypeError, ValueError):
@@ -431,12 +438,81 @@ def validate_cross_document_consistency(
     return errors
 
 
+
+def validate_allocation_reconciliation(root: Path = ROOT, registration: dict | None = None) -> list[str]:
+    errors: list[str] = []
+    allocation_path = root / "registry/state/asset-id-allocations.json"
+    records = []
+    for path in _json_files(root / "registry/records"):
+        try:
+            records.append((path, load_json(path, root)))
+        except ValueError:
+            continue
+    if not allocation_path.is_file():
+        if records:
+            errors.append("asset records exist but registry/state/asset-id-allocations.json is missing")
+        return errors
+    try:
+        state = load_json(allocation_path, root)
+    except ValueError as exc:
+        return [str(exc)]
+    if registration is None:
+        errors.append("allocation state exists without project registration")
+    elif state.get("project_id") != registration.get("project_id"):
+        errors.append("allocation state project_id conflicts with project registration")
+    allocations = {}
+    for item in state.get("allocations", []):
+        scope = item.get("scope", {})
+        key = (
+            scope.get("kind"), scope.get("story_code"), item.get("purpose_code"),
+            item.get("file_type_code"), item.get("upload_date_local"),
+        )
+        if key in allocations:
+            errors.append(f"duplicate allocation scope: {key}")
+        else:
+            allocations[key] = item
+        for field in ("last_issued_at", "created_at", "updated_at"):
+            if _parse_datetime(item.get(field)) is None:
+                errors.append(f"allocation {key}: {field} must be timezone-aware")
+        created, updated = _parse_datetime(item.get("created_at")), _parse_datetime(item.get("updated_at"))
+        if created and updated and updated < created:
+            errors.append(f"allocation {key}: updated_at cannot precede created_at")
+    highest_by_key = {}
+    for path, record in records:
+        if not isinstance(record, dict):
+            continue
+        match = ASSET_ID.fullmatch(str(record.get("asset_id", "")))
+        if not match:
+            continue
+        scope = record.get("scope", {})
+        key = (
+            scope.get("kind"), scope.get("story_code"), record.get("purpose_code"),
+            record.get("file_type_code"), record.get("upload_date_local"),
+        )
+        serial = int(match["serial"])
+        highest_by_key[key] = max(highest_by_key.get(key, 0), serial)
+        allocation = allocations.get(key)
+        if allocation is None:
+            errors.append(f"{rel(path, root)}: no durable allocation entry for {key}")
+        elif allocation.get("last_issued_serial", 0) < serial:
+            errors.append(f"{rel(path, root)}: allocation high-water mark is below issued serial {serial}")
+    for key, highest in highest_by_key.items():
+        allocation = allocations.get(key)
+        if allocation and allocation.get("last_issued_serial", 0) < highest:
+            errors.append(f"allocation high-water mark is below highest issued serial for {key}")
+    return errors
+
+
 def main() -> int:
     errors = validate_schema_documents()
     errors += validate_state_documents()
     registration_errors, registration = validate_registration_invariants()
     errors += registration_errors
-    errors += validate_records()
+    record_files = _json_files(ROOT / "registry/records")
+    if record_files and registration is None:
+        errors.append("asset records exist but project registration is uninitialised")
+    errors += validate_records(ROOT, registration.get("timezone") if registration else None)
+    errors += validate_allocation_reconciliation(ROOT, registration)
     evidence_errors, audits, operations = validate_evidence_documents()
     errors += evidence_errors
     errors += validate_cross_document_consistency(ROOT, registration, audits, operations)
