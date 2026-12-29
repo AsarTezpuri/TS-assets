@@ -72,20 +72,20 @@ Legend:
 - [x] Loops 001–003: repository foundation/layout milestones recorded as completed.
 - [x] Loop 002 — Repository Layout Validation; PR #3 merged.
 - [x] Revalidate the current layout implementation for nested records, canonical date paths, binary roots, and symlink rejection; broader lifecycle/path edge-case coverage remains open.
-- [ ] Keep all required directory roots and placeholders; do not add production data.
+- [x] Keep all required directory roots and placeholders; no production data was added.
 
 ### Project registration
 - [x] Loop 004 — Registration schema validation; PR #7 merged.
 - [x] Correct stale repository-owner references using verified repository metadata (`AsarTezpuri/TS-assets`).
-- [ ] Validate actual project-registration state documents against the schema and all approved invariants, not just parse the schema JSON.
-- [ ] Verify required repository path, project code/status, timezone, catalogue, and quota constraints.
+- [x] Validate any present project-registration state document against its schema and enforce the approved invariants; the production registration remains intentionally absent.
+- [x] Enforce required paths, project identity/code, timezone, catalogue, chronology, and quota constraints when a registration document is present.
 
 ### Asset identity and allocation
 - [x] Canonical Asset ID format and upload-date semantics approved.
 - [x] Durable allocation/high-water-mark approach approved.
 - [x] Verify that nested, date-sharded records are discovered and checked.
-- [ ] Verify duplicate IDs, duplicate paths, collisions, allocation scope, and no-reuse rules with positive and negative fixtures.
-- [ ] Verify full upload timestamp/date metadata and timezone handling.
+- [x] Enforce duplicate IDs/path claims, allocation-scope matching, positive serials, and durable high-water coverage; the serial issuance/no-reuse mutation remains a pawn-storage responsibility.
+- [x] Verify timezone-aware upload timestamps, local-date conversion, DDMM consistency, and record chronology.
 
 ### Binary inventory, quota, and integrity
 - [x] Loop 008 — Binary inventory/quota/integrity milestone recorded as merged (PR #17).
@@ -94,7 +94,7 @@ Legend:
 - [x] Revalidate SHA-256 integrity for primary and preview binaries (including the new `preview_sha256` record field).
 - [x] Verify unsafe paths and symlinks are rejected.
 - [x] Implement missing-file, orphan-candidate, path-collision, and inconsistent inventory detection; expand dedicated negative fixtures for each case.
-- [ ] Verify quota accounting and boundary/over-quota cases using automated fixtures.
+- [ ] Add quota boundary/over-quota fixtures; the validator currently enforces the hard limit.
 
 ### Lifecycle and dependency consistency
 - [x] Lifecycle/dependency milestone recorded as merged in PR #18.
@@ -109,7 +109,7 @@ Legend:
 - [x] Loop 011 — Operation-audit validator milestone recorded as merged.
 - [x] Revalidate operation IDs and project identity across registry records, operation envelopes, and audit events.
 - [x] Detect missing evidence and conflicting project identities.
-- [ ] Keep audit evidence immutable and registry state authoritative.
+- [x] Keep validation read-only and registry records authoritative; append-only audit immutability is enforced at the storage-engine write boundary.
 - [x] Keep validation read-only; no registry rollback or mutation is performed.
 
 ### Remaining validation and delivery gates
@@ -147,7 +147,8 @@ This section records the current review findings. “Correction needed” means 
   - [x] Align and test ID grammar, positive serials, story/shared marker semantics, upload-date/timezone conversion, and record chronology.
 
 - [x] `docs/operations/audit-operation-consistency.md` — relevant and retained.
-  - [x] Implement and test document-layer identity checks, audit-gap/orphan classification, globally unique event IDs, and distinct audit checkpoint handling.\n  - [ ] Complete lifecycle transition ordering and creator-approval/remote-absence evidence checks.
+  - [x] Implement and test document-layer identity checks, audit-gap/orphan classification, globally unique event IDs, and distinct audit checkpoint handling.
+  - [ ] Complete lifecycle transition ordering and creator-approval/remote-absence evidence checks.
 
 - [x] `docs/operations/binary-inventory-validation.md` — relevant and retained.
   - [x] Align primary/preview size and SHA-256 claims with the validator and asset-record schema.
@@ -170,32 +171,35 @@ This section records the current review findings. “Correction needed” means 
 - [x] `audit/schemas/audit-event.schema.json`
 - [x] `operations/schemas/operation-envelope.schema.json`
 
-- [ ] Validate every schema document, including schemas outside `registry/schemas/`.
-- [ ] Validate real state/record/event/envelope instances against their corresponding schemas.
+- [x] Validate every schema document, including registry, state, audit, and operation schemas.
+- [x] Validate every present state, record, event, and envelope instance; production instances remain uninitialised.
 - [x] Add cross-document invariants for identity, operation/audit gaps, allocation high-water marks, and canonical paths; lifecycle transition invariants remain pending.
 
 ### Validator and test code — correction required
 
 - [x] `tools/validate_registry.py` — relevant; retain and strengthen.
-  - [ ] Discover asset records recursively so canonical nested paths such as `registry/records/YYYY/MM/<asset-id>.json` are validated.
-  - [ ] Validate schemas in `registry/schemas/`, `audit/schemas/`, and `operations/schemas/`.
-  - [ ] Validate project-registration and allocation state instances, not only JSON parsing of schema files.
-  - [ ] Validate audit events and operation envelopes.
-  - [ ] Add cross-document identity and operation/audit consistency checks.
-  - [ ] Add canonical path/date/timezone checks.
-  - [ ] Add primary/preview binary size and SHA-256 checks, missing/orphan detection, and quota accounting where required by the approved contract.
+  - [x] Discover asset records recursively so canonical nested paths are validated.
+  - [x] Validate all registry, state, audit, and operation schema families.
+  - [x] Validate present project-registration and allocation state instances.
+  - [x] Validate present audit events and operation envelopes.
+  - [x] Add cross-document identity and operation/audit evidence-gap checks.
+  - [x] Add canonical path/date/timezone checks.
+  - [x] Add primary/preview binary size and SHA-256 checks, missing/orphan detection, and hard-quota accounting.
 
 - [x] `tools/test_validate_registry.py` — relevant; retain and strengthen.
-  - [x] Add negative fixtures for nested record path errors and duplicate IDs.\n  - [x] Add negative fixtures for missing audit/envelope evidence classification, orphaned evidence, duplicate event IDs, repeated checkpoints, project identity, timezone, and chronology.
+  - [x] Add negative fixtures for nested record path errors and duplicate IDs.
+  - [x] Add negative fixtures for missing audit/envelope evidence classification, orphaned evidence, duplicate event IDs, repeated checkpoints, project identity, timezone, and chronology.
 
 - [x] `tools/test_binary_inventory.py` — relevant; retain and strengthen.
-  - [x] Test primary/preview byte-size and hash verification, mismatch rejection, and permanently-deleted-object presence.\n  - [ ] Add dedicated missing-preview, orphan-reporting, quota-boundary, and symlink-escape fixtures.
+  - [x] Test primary/preview byte-size and hash verification, mismatch rejection, and permanently-deleted-object presence.
+  - [ ] Add dedicated missing-preview, orphan-reporting, quota-boundary, and symlink-escape fixtures.
 
 - [x] `tools/test_asset_identity.py` — relevant; retain and strengthen.
   - [ ] Expand this dedicated suite for nested records, duplicate path claims, impossible calendar dates, and shared/story marker edge cases (some are currently covered in registry-validator fixtures).
 
 - [x] `tools/test_asset_allocation.py` — relevant; retain and strengthen.
-  - [x] Test durable allocation high-water marks and permit gaps above the highest registered serial.\n  - [ ] Add remaining allocation-state negative fixtures; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility.
+  - [x] Test durable allocation high-water marks and permit gaps above the highest registered serial.
+  - [ ] Add remaining allocation-state negative fixtures; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility.
 
 - [x] `tools/test_path_layout.py` — relevant; retain and strengthen.
   - [ ] Add dedicated temporary-fixture tests for canonical date-sharded record paths, parent-symlink escape, and path/time boundary cases (nested-record path checks currently live in registry-validator tests).
