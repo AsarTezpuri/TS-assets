@@ -73,7 +73,7 @@ def lifecycle_envelope(record: dict, status="remote_verified", transition="trash
         "operation_id": "op-lifecycle-0001", "asset_id": record["asset_id"],
         "transition": transition, "from_status": from_status, "to_status": to_status,
         "expected_asset_revision": record["revision"],
-        "request_fingerprint": hashlib.sha256(b"request").hexdigest(),
+        "request_fingerprint": hashlib.sha256(b"request").hexdigest(), "reason": "test lifecycle operation",
         "approval": None,
         "objects": [
             lifecycle_object("original", "absent_verified" if transition == "trash_to_permanently_deleted" else "present_verified"),
