@@ -559,8 +559,8 @@ def main() -> int:
     errors += evidence_errors
     consistency_errors, consistency_warnings = validate_cross_document_consistency(ROOT, registration, audits, operations)
     errors += consistency_errors
-    warnings += consistency_warnings
     binary_errors, warnings = validate_binary_inventory()
+    warnings += consistency_warnings
     errors += binary_errors
     if warnings:
         print("TS-assets validation warnings (review/reconciliation required where applicable):")
