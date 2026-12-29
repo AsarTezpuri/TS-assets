@@ -101,19 +101,19 @@ single-writer coordination and allocation mutation remain engine responsibilitie
 
 ## Dependency reference validation
 
-At the registry-document layer, dependency entries must not duplicate the
-same `(kind, reference_id)` pair or refer back to their own Asset ID. The
-current schema does not define a closed catalogue of dependency kinds or
-guarantee that every reference points to another asset record; the validator
-therefore does not assume that every reference is an Asset ID or reject
-external/story/scene references as missing. Full dependency-graph and
-delete-blocking semantics remain part of the lifecycle contract checkpoint.
+Dependency kinds use the approved closed catalogue: `blocking`,
+`informational`, and `external`. A blocking reference must resolve to an
+Asset ID in this repository. Informational and external references are not
+traversed as local blocking edges. Unknown kinds and unresolved blocking
+references are rejected. Directed cycles in the blocking dependency graph are
+reported as conflicts and block automated lifecycle changes for the affected
+connected component; the validator never cascades or repairs dependencies.
 
-The historical lifecycle milestone does not provide an approved persisted schema
-for transition history, creator approval, remote-absence proof, bulk/date
-deletion, or original/preview transition evidence. Those fields and semantics
-must not be invented by the validator; define and approve that evidence contract
-before implementing full lifecycle-transition checks.
+The validator enforces the dependency catalogue, local blocking-reference
+resolution, and blocking-cycle detection. Operation-specific checks that
+determine whether a dependent asset blocks a particular move/deletion, plus
+creator approval, remote-absence proof, original/preview transition evidence,
+and bulk manifest validation, remain in the next lifecycle-evidence phase.
 
 ## Canonical path reconciliation
 

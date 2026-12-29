@@ -169,7 +169,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "minLength": 1
+            "enum": ["blocking", "informational", "external"]
           },
           "reference_id": {
             "type": "string",

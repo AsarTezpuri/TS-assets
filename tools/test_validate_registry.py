@@ -323,6 +323,49 @@ class RegistryValidationTests(unittest.TestCase):
             errors = validate_registry.validate_records(root)
             self.assertTrue(any("duplicate path claim" in error for error in errors), errors)
 
+
+    def test_unknown_dependency_kind_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schema_dir = root / "registry/schemas"
+            records_dir = root / "registry/records/2026/12"
+            schema_dir.mkdir(parents=True)
+            records_dir.mkdir(parents=True)
+            shutil.copyfile(ROOT / "registry/schemas/asset-record.schema.json",
+                            schema_dir / "asset-record.schema.json")
+            record = record_for(root)
+            record["dependencies"] = [{"kind": "unknown-kind", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"}]
+            (records_dir / f"{ASSET_ID}.json").write_text(json.dumps(record), encoding="utf-8")
+            errors = validate_registry.validate_records(root)
+            self.assertTrue(any("kind" in error for error in errors), errors)
+
+    def test_unresolved_blocking_dependency_is_rejected(self):
+        record = record_for(Path("."))
+        record["dependencies"] = [
+            {"kind": "blocking", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"}
+        ]
+        errors = validate_registry.validate_dependency_graph([(Path("record.json"), record)])
+        self.assertTrue(any("unresolved blocking dependency" in error for error in errors), errors)
+
+    def test_informational_and_external_dependencies_do_not_require_local_targets(self):
+        record = record_for(Path("."))
+        record["dependencies"] = [
+            {"kind": "informational", "reference_id": "external-note-01"},
+            {"kind": "external", "reference_id": "remote-project-asset-01"},
+        ]
+        self.assertEqual(validate_registry.validate_dependency_graph([(Path("record.json"), record)]), [])
+
+    def test_blocking_dependency_cycle_is_rejected(self):
+        first = record_for(Path("."))
+        second = record_for(Path("."))
+        second["asset_id"] = "ts-th.fu.mo.ni-bg-img-2912.0002"
+        first["dependencies"] = [{"kind": "blocking", "reference_id": second["asset_id"]}]
+        second["dependencies"] = [{"kind": "blocking", "reference_id": first["asset_id"]}]
+        errors = validate_registry.validate_dependency_graph([
+            (Path("first.json"), first), (Path("second.json"), second)
+        ])
+        self.assertTrue(any("blocking dependency cycle detected" in error for error in errors), errors)
+
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -334,9 +377,9 @@ class RegistryValidationTests(unittest.TestCase):
                             schema_dir / "asset-record.schema.json")
             record = record_for(root)
             record["dependencies"] = [
-                {"kind": "asset", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
-                {"kind": "asset", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
-                {"kind": "asset", "reference_id": ASSET_ID},
+                {"kind": "blocking", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
+                {"kind": "blocking", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
+                {"kind": "blocking", "reference_id": ASSET_ID},
             ]
             (records_dir / f"{ASSET_ID}.json").write_text(json.dumps(record), encoding="utf-8")
             errors = validate_registry.validate_records(root)
