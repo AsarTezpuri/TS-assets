@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/codistic-pawn/TS-assets/blob/main/registry/schemas/asset-record.schema.json",
+  "title": "Asset Record",
+  "description": "Canonical schema-version-1 asset registry record. Runtime validation and operations remain in pawn-storage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "asset_id",
+    "project_id",
+    "scope",
+    "purpose_code",
+    "file_type_code",
+    "original_filename",
+    "stored_filename",
+    "mime_type",
+    "extension",
+    "size_bytes",
+    "sha256",
+    "uploaded_at",
+    "upload_date_local",
+    "original_created_at",
+    "repository_path",
+    "preview_path",
+    "status",
+    "duplicate",
+    "dependencies",
+    "operation_id",
+    "created_at",
+    "updated_at",
+    "revision",
+    "preview_size_bytes"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "asset_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+-(?:sh|[a-z]{2}(?:\\.[a-z]{2})*)-[a-z]{2}-[a-z]{3}-(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])\\.[0-9]{4,}$"
+    },
+    "project_id": {"type": "string", "minLength": 1},
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "story_code"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["story", "shared"]},
+        "story_code": {"type": "string", "pattern": "^(?:sh|[a-z]{2}(?:\\.[a-z]{2})*)$"}
+      }
+    },
+    "purpose_code": {"type": "string", "pattern": "^[a-z]{2}$"},
+    "file_type_code": {"type": "string", "pattern": "^[a-z]{3}$"},
+    "original_filename": {"type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$"},
+    "stored_filename": {"type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$"},
+    "mime_type": {"type": "string", "pattern": "^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$"},
+    "extension": {"type": "string", "pattern": "^\\.[A-Za-z0-9][A-Za-z0-9._+-]*$"},
+    "size_bytes": {"type": "integer", "minimum": 0},
+    "sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+    "uploaded_at": {"type": "string", "format": "date-time"},
+    "upload_date_local": {"type": "string", "format": "date"},
+    "original_created_at": {"type": ["string", "null"], "format": "date-time"},
+    "repository_path": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\\\)(?!.*(^|/)\\.\\.?(/|$)).+$"},
+    "preview_path": {"type": ["string", "null"], "minLength": 1, "pattern": "^(?!/)(?!.*\\\\)(?!.*(^|/)\\.\\.?(/|$)).+$"},
+    "status": {"type": "string", "enum": ["active", "trash", "permanently_deleted"]},
+    "duplicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exact_group_id", "similarity_review"],
+      "properties": {
+        "exact_group_id": {"type": ["string", "null"], "minLength": 1},
+        "similarity_review": {"type": "string", "minLength": 1}
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "reference_id"],
+        "properties": {
+          "kind": {"type": "string", "minLength": 1},
+          "reference_id": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "operation_id": {"type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "revision": {"type": "integer", "minimum": 1},
+    "preview_size_bytes": {"type": ["integer", "null"], "minimum": 0}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"preview_path": {"type": "null"}}, "required": ["preview_path"]},
+      "then": {"properties": {"preview_size_bytes": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"preview_path": {"type": "string"}}, "required": ["preview_path"]},
+      "then": {"properties": {"preview_size_bytes": {"type": "integer", "minimum": 0}}}
+    }
+  ]
+}
