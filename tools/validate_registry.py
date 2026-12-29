@@ -150,6 +150,15 @@ def validate_records(root: Path = ROOT, timezone_name: str | None = None, projec
                 if value != match[id_key]:
                     errors.append(f"{rel(path, root)}: {key} does not match Asset ID")
 
+            seen_dependencies: set[tuple[str, str]] = set()
+            for dependency in record.get("dependencies", []):
+                dependency_key = (dependency.get("kind", ""), dependency.get("reference_id", ""))
+                if dependency_key in seen_dependencies:
+                    errors.append(f"{rel(path, root)}: duplicate dependency reference {dependency_key}")
+                seen_dependencies.add(dependency_key)
+                if dependency_key[1] == asset_id:
+                    errors.append(f"{rel(path, root)}: asset cannot depend on itself")
+
             uploaded = _parse_datetime(record.get("uploaded_at"))
             local_date = record.get("upload_date_local")
             if uploaded is None:
