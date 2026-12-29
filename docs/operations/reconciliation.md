@@ -66,7 +66,7 @@ evidence consistency.
 
 For Active and Trash records, the validator verifies that each primary binary
 exists as a regular file and matches the recorded byte length and SHA-256.
-Declared previews must exist and match their exact `preview_size_bytes`.
+Declared previews must exist and match their exact `preview_size_bytes` and `preview_sha256`.
 Symlinked paths, duplicate path claims, and physically present objects marked
 permanently deleted are rejected. Large files are hashed in bounded chunks.
 
