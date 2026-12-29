@@ -85,3 +85,6 @@ Bulk/date-scoped operations are supported as orchestrations of independent per-a
 - TS-assets validation can verify evidence structure and cross-document consistency, but cannot independently prove a provider claim is truthful.
 
 This contract does not create production records/assets, invoke providers, grant approval for any actual asset, or authorize production initialisation or TaleSmith integration.
+
+
+Each lifecycle operation evidence record also persists the non-empty operation reason (maximum 1024 characters). The reason is covered by the request fingerprint so an operation ID cannot be replayed with altered intent or audit wording.
