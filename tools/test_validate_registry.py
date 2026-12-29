@@ -615,7 +615,7 @@ class RegistryValidationTests(unittest.TestCase):
                 root, {"project_id": "talesmith"}, {}, {envelope["operation_id"]: envelope},
                 {manifest["manifest_id"]: manifest},
             )
-            self.assertTrue(any("expected asset revision does not match" in error for error in errors), errors)
+            self.assertTrue(any("bulk manifest binding revision does not match" in error for error in errors), errors)
 
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
