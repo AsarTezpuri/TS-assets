@@ -4,7 +4,7 @@
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
 **Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.
 
-**Latest implementation updates (2026-12-29):** PR #1 merged as `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`; PR #2 merged as `a30943369d190c47b521a7fce7ecde1bb17cfe3039b11259576e195cf385209b`; PR #3 merged as `8c06d7d71352fa8090738222982e2fb2b16cf72da132bb94347ea9efefd37c02`. All applicable registry/layout CI runs passed. Repository identity, schema, record, evidence-gap, binary, path, identity, chronology, allocation, and negative-fixture coverage have been strengthened. Full lifecycle/dependency enforcement and production-state verification remain open.
+**Latest implementation updates (2026-12-29):** PR #1 merged as `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`; PR #2 merged as `a30943369d190c47b521a7fce7ecde1bb17cfe3039b11259576e195cf385209b`; PR #3 merged as `8c06d7d71352fa8090738222982e2fb2b16cf72da132bb94347ea9efefd37c02`; PR #4 merged as `1e070aac8a048ffd21d47d4ceee89e8bb6c116e87aeee5704064ea8d3dd1854b`. All applicable registry/layout CI runs passed. Schema, record, evidence-gap, binary, path, identity, chronology, allocation, dependency-structure, and negative-fixture checks are implemented. Full lifecycle/dependency-graph enforcement and production-state verification remain open.
 
 ---
 
@@ -101,8 +101,8 @@ Legend:
 ### Lifecycle and dependency consistency
 - [x] Lifecycle/dependency milestone recorded as merged in PR #18.
 - [ ] Revalidate Active, Trash, and Permanently Deleted transitions.
-- [ ] Verify original/preview lifecycle synchronisation and dependency consistency.
-- [ ] Verify preview-size reconciliation.
+- [ ] Complete full dependency-graph and lifecycle synchronisation checks; duplicate/self dependency references and primary/preview file integrity are already enforced.
+- [x] Verify preview-size and SHA-256 reconciliation against the actual preview binary.
 - [ ] Permanent deletion must require verified remote absence.
 - [ ] Preserve tombstones and never reuse issued Asset IDs.
 
@@ -163,7 +163,7 @@ This section records the current review findings. “Correction needed” means 
   - [x] Implement project identity, required-path, timezone, chronology, catalogue, and quota invariants for any present registration document.
 
 - [x] `docs/operations/reconciliation.md` — relevant and retained.
-  - [ ] Complete lifecycle/dependency transition checks and the remaining reconciliation edge-case fixtures; current document-layer and binary/allocation checks are implemented.
+  - [ ] Complete full lifecycle transitions, dependency graph/delete-blocking semantics, creator-approval and remote-absence proof; structural dependency and binary snapshot checks are implemented.
 
 ### Schemas — retain and validate
 
@@ -184,7 +184,7 @@ This section records the current review findings. “Correction needed” means 
   - [x] Validate all registry, state, audit, and operation schema families.
   - [x] Validate present project-registration and allocation state instances.
   - [x] Validate present audit events and operation envelopes.
-  - [x] Add cross-document identity and operation/audit evidence-gap checks.
+  - [x] Add cross-document identity and operation/audit evidence-gap checks plus duplicate/self dependency-reference checks.
   - [x] Add canonical path/date/timezone checks.
   - [x] Add primary/preview binary size and SHA-256 checks, missing/orphan detection, and hard-quota accounting.
 
@@ -193,7 +193,7 @@ This section records the current review findings. “Correction needed” means 
   - [x] Add negative fixtures for missing audit/envelope evidence classification, orphaned evidence, duplicate event IDs, repeated checkpoints, project identity, timezone, and chronology.
 
 - [x] `tools/test_binary_inventory.py` — relevant; retain and strengthen.
-  - [x] Test primary/preview byte-size and hash verification, mismatch rejection, and permanently-deleted-object presence.
+  - [x] Test primary/preview byte-size and hash verification, mismatch rejection, missing previews, and permanently-deleted-object presence/absence.
   - [x] Add missing-preview, orphan-reporting, quota-boundary, and symlink-escape fixtures.
 
 - [x] `tools/test_asset_identity.py` — relevant; retain and strengthen.
