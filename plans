@@ -58,6 +58,7 @@ The repository must retain the project-specific roots and their intended roles:
 - `operations/envelopes/` — operation envelopes/evidence and schemas.
 - `operations/manifests/` — immutable frozen bulk/date-scoped lifecycle manifests.
 - `operations/bulk-results/` — current aggregate and per-asset outcomes for a frozen manifest.
+- `operations/bulk-results/` — current aggregate and per-asset outcomes for a frozen manifest.
 - `docs/` — repository, contract, and operational documentation.
 - `tools/` — validators and automated tests.
 
@@ -191,6 +192,7 @@ This section records the current review findings. “Correction needed” means 
 - [x] `operations/schemas/operation-envelope.schema.json`
 - [x] `operations/schemas/lifecycle-evidence.schema.json`
 - [x] `operations/schemas/bulk-manifest.schema.json`
+- [x] `operations/schemas/bulk-result.schema.json`
 
 - [x] Validate every schema document, including registry, state, audit, and operation schemas.
 - [x] Validate every present state, record, event, and envelope instance; production instances remain uninitialised.
@@ -245,6 +247,7 @@ This section records the current review findings. “Correction needed” means 
 - [x] `audit/.gitkeep`
 - [x] `operations/envelopes/.gitkeep`
 - [x] `operations/manifests/.gitkeep`
+- [x] `operations/bulk-results/.gitkeep`
 - [x] `operations/bulk-results/.gitkeep`
 - [x] `registry/indexes/.gitkeep`
 - [x] `registry/records/.gitkeep`
