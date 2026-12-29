@@ -4,7 +4,7 @@
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
 **Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.
 
-**Latest implementation updates (2026-12-29):** PR #1 merged as `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`; PR #2 merged as `a30943369d190c47b521a7fce7ecde1bb17cfe3039b11259576e195cf385209b`; PR #3 merged as `8c06d7d71352fa8090738222982e2fb2b16cf72da132bb94347ea9efefd37c02`; PR #4 merged as `1e070aac8a048ffd21d47d4ceee89e8bb6c116e87aeee5704064ea8d3dd1854b`. All applicable registry/layout CI runs passed. Schema, record, evidence-gap, binary, path, identity, chronology, allocation, dependency-structure, and negative-fixture checks are implemented. Full lifecycle/dependency-graph enforcement and production-state verification remain open.
+**Latest implementation updates (2026-12-29):** PR #1 merged as `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`; PR #2 merged as `a30943369d190c47b521a7fce7ecde1bb17cfe3039b11259576e195cf385209b`; PR #3 merged as `8c06d7d71352fa8090738222982e2fb2b16cf72da132bb94347ea9efefd37c02`; PR #4 merged as `1e070aac8a048ffd21d47d4ceee89e8bb6c116e87aeee5704064ea8d3dd1854b`. All applicable registry/layout CI runs passed. Schema, record, evidence-gap, binary, path, identity, chronology, allocation, dependency-structure, and negative-fixture checks are implemented. PR #5 (allocation reconciliation negative coverage) merged as `b38da42ea47f42490d762e65378d72b65e5459269b6bd1cb323e8bb0efac2cd2`; its latest-head CI passed. Full lifecycle/dependency-graph enforcement and production-state verification remain open.
 
 ---
 
@@ -207,7 +207,7 @@ This section records the current review findings. “Correction needed” means 
 
 - [x] `tools/test_asset_allocation.py` — relevant; retain and strengthen.
   - [x] Test durable allocation high-water marks and permit gaps above the highest registered serial.
-  - [x] Add allocation-state negative fixtures for duplicate scopes, timezone/chronology errors, missing registration, project-identity mismatch, missing scope coverage, and invalid state instances; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility.
+  - [x] Add allocation-state negative fixtures for duplicate scopes, timezone/chronology errors, missing registration, project-identity mismatch, missing scope coverage, and invalid state instances; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility. PR #5 merged; latest-head CI passed.
 
 - [x] `tools/test_path_layout.py` — relevant; retain and strengthen.
   - [x] Cover unsafe paths and parent-symlink escape; canonical date-sharded record paths are exercised in registry-validator fixtures.
