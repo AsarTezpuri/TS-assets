@@ -323,6 +323,9 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
                         expected_dir = folder / occurred_utc.strftime("%Y") / occurred_utc.strftime("%m")
                         if path.parent != expected_dir:
                             errors.append(f"{rel(path, root)}: audit path must be sharded by UTC year/month")
+                    expected_audit_path = folder / occurred_utc.strftime("%Y") / occurred_utc.strftime("%m") / f"{doc.get('event_id')}.json" if occurred else None
+                    if expected_audit_path is not None and path != expected_audit_path:
+                        errors.append(f"{rel(path, root)}: audit filename must match event_id")
                     key = doc["operation_id"]
                     if key in audits:
                         errors.append(f"{rel(path, root)}: duplicate audit operation_id {key}")
