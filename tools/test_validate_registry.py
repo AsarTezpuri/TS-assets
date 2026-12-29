@@ -754,6 +754,39 @@ class RegistryValidationTests(unittest.TestCase):
             )
             self.assertEqual(errors, [])
 
+
+    def test_required_repository_roots_are_enforced_without_registration(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for relative in validate_registry.REQUIRED_PATHS:
+                if relative != "operations/bulk-results":
+                    (root / relative).mkdir(parents=True, exist_ok=True)
+            errors = validate_registry.validate_repository_roots(root)
+            self.assertTrue(any("operations/bulk-results" in error for error in errors), errors)
+
+    def test_metadata_symlinks_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            metadata = root / "operations/manifests"
+            metadata.mkdir(parents=True)
+            outside = Path(temporary).parent / (Path(temporary).name + "-outside.json")
+            outside.write_text("{}", encoding="utf-8")
+            try:
+                (metadata / "linked.json").symlink_to(outside)
+                errors = validate_registry.validate_metadata_tree(root)
+                self.assertTrue(any("symlink is not permitted" in error for error in errors), errors)
+            finally:
+                outside.unlink(missing_ok=True)
+
+    def test_unexpected_non_json_metadata_file_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            folder = root / "operations/bulk-results"
+            folder.mkdir(parents=True)
+            (folder / "notes.txt").write_text("not metadata", encoding="utf-8")
+            errors = validate_registry.validate_metadata_tree(root)
+            self.assertTrue(any("unrecognised non-JSON file" in error for error in errors), errors)
+
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

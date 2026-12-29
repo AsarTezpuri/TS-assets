@@ -142,3 +142,8 @@ directories. Asset purpose and file-type codes must be present in its allowed
 catalogues. If registration identity, required paths, timezone or chronology
 is invalid, the validator blocks acceptance; it never silently rewrites the
 registration or broadens a code catalogue.
+
+
+## Managed metadata tree safety
+
+The read-only validator requires all approved repository roots to exist even before production registration is initialised. Under registry, audit and operation metadata roots it rejects symlinks and unrecognised non-JSON files. JSON documents are validated by their applicable schemas and cross-document rules; .gitkeep placeholders remain permitted. The validator does not follow, repair, move, or delete unsafe metadata paths.
