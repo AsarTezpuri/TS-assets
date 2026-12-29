@@ -106,6 +106,12 @@ Legend:
 - [ ] Permanent deletion must require verified remote absence.
 - [ ] Preserve tombstones and never reuse issued Asset IDs.
 
+### Lifecycle evidence-contract approval gate
+
+The historical lifecycle/dependency milestone is recorded as merged, and the repository currently validates status values, primary/preview snapshot consistency, duplicate/self dependency references, and durable ID high-water marks. However, the available approval record does not define an exact metadata/evidence schema for dependency kinds and targets, transition history, creator approval, remote-absence proof, bulk/date deletion, or original/preview transition evidence.
+
+Do not invent or add lifecycle fields, infer dependency semantics, or mark the full lifecycle checkpoint complete until that contract is explicitly defined and approved. Creator intervention for duplicate/deletion decisions remains a project constraint; the exact persisted approval evidence representation is still open.
+
 ### Registry, operation, and audit consistency
 - [x] Loop 010 — Registry/operation/audit consistency milestone recorded as merged.
 - [x] Loop 011 — Operation-audit validator milestone recorded as merged.
