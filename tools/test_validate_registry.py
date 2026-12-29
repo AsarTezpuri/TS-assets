@@ -105,6 +105,18 @@ def bulk_manifest_for(targets: list[dict], transition="trash_to_active") -> dict
     return payload
 
 
+
+def bulk_result_for(manifest: dict, entries: list[dict], execution_state="completed", aggregate_outcome="success") -> dict:
+    return {
+        "schema_version": 1, "manifest_id": manifest["manifest_id"],
+        "manifest_digest": manifest["manifest_digest"], "project_id": manifest["project_id"],
+        "execution_state": execution_state, "aggregate_outcome": aggregate_outcome,
+        "created_at": "2026-12-29T10:00:00+05:30",
+        "updated_at": "2026-12-29T10:05:00+05:30",
+        "revision": 2, "target_count": manifest["target_count"], "asset_results": entries,
+    }
+
+
 class RegistryValidationTests(unittest.TestCase):
     def test_all_schema_families_are_valid(self):
         self.assertEqual(validate_registry.validate_schema_documents(ROOT), [])
@@ -654,6 +666,54 @@ class RegistryValidationTests(unittest.TestCase):
                 root, registration, {}, {envelope["operation_id"]: envelope}
             )
             self.assertTrue(any("trash_to_permanently_deleted blocked by trash dependent" in error for error in errors), errors)
+
+
+    def test_bulk_result_requires_complete_frozen_target_set_and_aggregate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "operations/bulk-results").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/bulk-result.schema.json",
+                            root / "operations/schemas/bulk-result.schema.json")
+            manifest = bulk_manifest_for([
+                {"asset_id": "ts-th.fu.mo.ni-bg-img-2912.0001", "expected_revision": 1},
+                {"asset_id": "ts-th.fu.mo.ni-bg-img-2912.0002", "expected_revision": 2},
+            ])
+            entries = [
+                {"asset_id": item["asset_id"], "operation_id": f"op-bulk-000{i+1}",
+                 "outcome": "success", "operation_status": "audit_committed"}
+                for i, item in enumerate(manifest["target_assets"])
+            ]
+            result = bulk_result_for(manifest, entries)
+            (root / "operations/bulk-results/manifest-0001.json").write_text(json.dumps(result), encoding="utf-8")
+            from jsonschema import Draft202012Validator
+            schema = json.loads((ROOT / "operations/schemas/bulk-result.schema.json").read_text(encoding="utf-8"))
+            Draft202012Validator.check_schema(schema)
+            errors = validate_registry.validate_bulk_results(root, {"manifest-0001": manifest}, {})
+            # Missing per-asset operation envelopes are intentionally rejected.
+            self.assertTrue(any("missing per-asset operation envelope" in error for error in errors), errors)
+
+    def test_bulk_result_aggregate_outcome_must_match_asset_outcomes(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads((ROOT / "operations/schemas/bulk-result.schema.json").read_text(encoding="utf-8"))
+        manifest = bulk_manifest_for([
+            {"asset_id": ASSET_ID, "expected_revision": 1},
+            {"asset_id": "ts-th.fu.mo.ni-bg-img-2912.0002", "expected_revision": 1},
+        ])
+        result = bulk_result_for(manifest, [
+            {"asset_id": ASSET_ID, "operation_id": "op-bulk-0001", "outcome": "success", "operation_status": "audit_committed"},
+            {"asset_id": "ts-th.fu.mo.ni-bg-img-2912.0002", "operation_id": "op-bulk-0002", "outcome": "failure", "operation_status": "prepared"},
+        ], aggregate_outcome="success")
+        Draft202012Validator(schema).validate(result)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "operations/bulk-results").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/bulk-result.schema.json",
+                            root / "operations/schemas/bulk-result.schema.json")
+            (root / "operations/bulk-results/manifest-0001.json").write_text(json.dumps(result), encoding="utf-8")
+            errors = validate_registry.validate_bulk_results(root, {"manifest-0001": manifest}, {})
+            self.assertTrue(any("aggregate_outcome does not match" in error for error in errors), errors)
 
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
