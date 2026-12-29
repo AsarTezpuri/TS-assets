@@ -449,7 +449,6 @@ def validate_lifecycle_consistency(
     errors: list[str] = []
     audits, operations = audits or {}, operations or {}
     records: dict[str, dict] = {}
-    record_paths: dict[str, Path] = {}
     for path in _json_files(root / "registry/records"):
         try:
             record = load_json(path, root)
@@ -458,11 +457,13 @@ def validate_lifecycle_consistency(
             continue
         if isinstance(record, dict) and isinstance(record.get("asset_id"), str):
             records[record["asset_id"]] = record
-            record_paths[record["asset_id"]] = path
 
     for operation_id, envelope in operations.items():
         evidence = envelope.get("lifecycle_evidence")
         if evidence is None:
+            continue
+        if not isinstance(evidence, dict):
+            errors.append(f"lifecycle operation {operation_id}: lifecycle_evidence must be an object")
             continue
         asset_id = evidence.get("asset_id")
         prefix = f"lifecycle operation {operation_id}"
