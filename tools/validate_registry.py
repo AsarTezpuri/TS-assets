@@ -24,7 +24,7 @@ ASSET_ID = re.compile(
 )
 REQUIRED_PATHS = (
     "assets", "previews", "registry/records", "registry/indexes",
-    "registry/state", "audit", "operations/envelopes",
+    "registry/state", "audit", "operations/envelopes", "operations/manifests",
 )
 
 
@@ -442,13 +442,65 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
 
 
 
+def validate_bulk_manifests(root: Path = ROOT) -> tuple[list[str], dict[str, dict]]:
+    """Validate frozen bulk manifests and their deterministic content digests."""
+    errors: list[str] = []
+    schema_path = root / "operations/schemas/bulk-manifest.schema.json"
+    folder = root / "operations/manifests"
+    if not schema_path.is_file():
+        return [f"required bulk manifest schema is missing: {rel(schema_path, root)}"], {}
+    try:
+        validator = _validator(schema_path, root)
+    except Exception as exc:
+        return [f"cannot load bulk manifest schema: {exc}"], {}
+    manifests: dict[str, dict] = {}
+    for path in _json_files(folder):
+        try:
+            manifest = load_json(path, root)
+            validator.validate(manifest)
+            manifest_id = manifest["manifest_id"]
+            if path != folder / f"{manifest_id}.json":
+                errors.append(f"{rel(path, root)}: bulk manifest filename must match manifest_id")
+            if manifest_id in manifests:
+                errors.append(f"{rel(path, root)}: duplicate manifest_id {manifest_id}")
+            manifests[manifest_id] = manifest
+            targets = manifest.get("target_assets", [])
+            target_ids = [item.get("asset_id") for item in targets]
+            if len(target_ids) != len(set(target_ids)):
+                errors.append(f"{rel(path, root)}: duplicate Asset ID in frozen target set")
+            if target_ids != sorted(target_ids):
+                errors.append(f"{rel(path, root)}: target_assets must be sorted by Asset ID")
+            if manifest.get("target_count") != len(targets):
+                errors.append(f"{rel(path, root)}: target_count does not match frozen target_assets")
+            dependencies = manifest.get("dependency_snapshot", [])
+            dependency_keys = [
+                (item.get("dependent_asset_id"), item.get("reference_id"), item.get("kind"))
+                for item in dependencies
+            ]
+            if dependency_keys != sorted(dependency_keys):
+                errors.append(f"{rel(path, root)}: dependency_snapshot must use canonical sorted order")
+            if len(dependency_keys) != len(set(dependency_keys)):
+                errors.append(f"{rel(path, root)}: duplicate dependency edge in frozen snapshot")
+            payload = {key: value for key, value in manifest.items() if key != "manifest_digest"}
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            actual_digest = hashlib.sha256(canonical).hexdigest()
+            if manifest.get("manifest_digest") != actual_digest:
+                errors.append(f"{rel(path, root)}: manifest_digest does not match canonical manifest payload")
+            if _parse_datetime(manifest.get("created_at")) is None:
+                errors.append(f"{rel(path, root)}: created_at must be timezone-aware")
+        except Exception as exc:
+            errors.append(f"{rel(path, root)}: {exc}")
+    return errors, manifests
+
+
 def validate_lifecycle_consistency(
     root: Path = ROOT, registration: dict | None = None,
     audits: dict[str, list[dict]] | None = None, operations: dict[str, dict] | None = None,
+    manifests: dict[str, dict] | None = None,
 ) -> list[str]:
     """Cross-check lifecycle operation evidence against authoritative registry state."""
     errors: list[str] = []
-    audits, operations = audits or {}, operations or {}
+    audits, operations, manifests = audits or {}, operations or {}, manifests or {}
     records: dict[str, dict] = {}
     for path in _json_files(root / "registry/records"):
         try:
@@ -504,6 +556,34 @@ def validate_lifecycle_consistency(
             errors.append(f"{prefix}: registry revision does not match expected lifecycle revision")
         if committed and record.get("operation_id") != operation_id:
             errors.append(f"{prefix}: committed registry record operation_id does not match envelope")
+
+        bulk_binding = evidence.get("bulk_manifest")
+        if bulk_binding is not None:
+            manifest_id = bulk_binding.get("manifest_id")
+            manifest = manifests.get(manifest_id)
+            if manifest is None:
+                errors.append(f"{prefix}: referenced frozen bulk manifest {manifest_id!r} is missing")
+            else:
+                if bulk_binding.get("manifest_digest") != manifest.get("manifest_digest"):
+                    errors.append(f"{prefix}: bulk manifest digest does not match frozen manifest")
+                if bulk_binding.get("target_count") != manifest.get("target_count"):
+                    errors.append(f"{prefix}: bulk manifest target_count does not match frozen manifest")
+                if manifest.get("project_id") != evidence.get("project_id"):
+                    errors.append(f"{prefix}: bulk manifest project_id does not match lifecycle operation")
+                if manifest.get("transition") != transition:
+                    errors.append(f"{prefix}: bulk manifest transition does not match lifecycle operation")
+                targets = {
+                    item.get("asset_id"): item.get("expected_revision")
+                    for item in manifest.get("target_assets", [])
+                }
+                if asset_id not in targets:
+                    errors.append(f"{prefix}: Asset ID is not included in frozen bulk manifest")
+                elif targets[asset_id] != expected_revision:
+                    errors.append(f"{prefix}: expected asset revision does not match frozen bulk manifest")
+                if bulk_binding.get("target_asset_id") != asset_id:
+                    errors.append(f"{prefix}: bulk manifest binding target Asset ID does not match operation")
+                if bulk_binding.get("target_expected_revision") != expected_revision:
+                    errors.append(f"{prefix}: bulk manifest binding revision does not match operation")
 
         approval = evidence.get("approval")
         if transition == "trash_to_permanently_deleted":
@@ -791,7 +871,9 @@ def main() -> int:
     errors += evidence_errors
     consistency_errors, consistency_warnings = validate_cross_document_consistency(ROOT, registration, audits, operations)
     errors += consistency_errors
-    errors += validate_lifecycle_consistency(ROOT, registration, audits, operations)
+    manifest_errors, manifests = validate_bulk_manifests()
+    errors += manifest_errors
+    errors += validate_lifecycle_consistency(ROOT, registration, audits, operations, manifests)
     binary_errors, warnings = validate_binary_inventory()
     warnings += consistency_warnings
     errors += binary_errors
