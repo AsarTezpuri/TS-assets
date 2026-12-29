@@ -1,0 +1,93 @@
+name: Validate TS-assets registry documents
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "registry/**"
+      - "audit/**"
+      - "operations/**"
+      - "tools/validate_registry.py"
+      - "tools/test_validate_registry.py"
+      - "tools/test_binary_inventory.py"
+      - "tools/test_asset_identity.py"
+      - "tools/test_asset_allocation.py"
+      - "tools/test_path_layout.py"
+      - "docs/operations/audit-operation-consistency.md"
+      - "docs/operations/binary-inventory-validation.md"
+      - "docs/operations/asset-identity-validation.md"
+      - "docs/operations/asset-id-allocation-state.md"
+      - "docs/operations/canonical-path-layout.md"
+      - "docs/operations/project-registration-validation.md"
+      - ".github/workflows/registry-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "registry/**"
+      - "audit/**"
+      - "operations/**"
+      - "tools/validate_registry.py"
+      - "tools/test_validate_registry.py"
+      - "tools/test_binary_inventory.py"
+      - "tools/test_asset_identity.py"
+      - "tools/test_asset_allocation.py"
+      - "tools/test_path_layout.py"
+      - "docs/operations/audit-operation-consistency.md"
+      - "docs/operations/binary-inventory-validation.md"
+      - "docs/operations/asset-identity-validation.md"
+      - "docs/operations/asset-id-allocation-state.md"
+      - "docs/operations/canonical-path-layout.md"
+      - "docs/operations/project-registration-validation.md"
+      - ".github/workflows/registry-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-registry:
+    name: Validate schemas and repository consistency
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact repository snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location -H "Accept: application/vnd.github+json" -H "Authorization: Bearer ${GH_TOKEN}" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${TARGET_REF}" --output /tmp/ts-assets.tar.gz
+          mkdir -p /tmp/ts-assets
+          tar -xzf /tmp/ts-assets.tar.gz --strip-components=1 -C /tmp/ts-assets
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install JSON Schema validator
+        run: python -m pip install "jsonschema>=4.22,<5"
+      - name: Verify audit-operation contract
+        working-directory: /tmp/ts-assets
+        run: |
+          set -euo pipefail
+          test -s docs/operations/audit-operation-consistency.md
+          grep -Fq "registry records remain authoritative" docs/operations/audit-operation-consistency.md || grep -Fq "asset record is authoritative" docs/operations/audit-operation-consistency.md
+          grep -Fq "read-only" docs/operations/audit-operation-consistency.md
+          grep -Fq "audit gap" docs/operations/audit-operation-consistency.md
+      - name: Run registry integrity fixtures
+        working-directory: /tmp/ts-assets
+        run: python -m unittest tools/test_validate_registry.py
+      - name: Run binary inventory integrity fixtures
+        working-directory: /tmp/ts-assets
+        run: python -m unittest tools/test_binary_inventory.py
+      - name: Run asset identity fixtures
+        working-directory: /tmp/ts-assets
+        run: python -m unittest tools/test_asset_identity.py
+      - name: Run durable allocation fixtures
+        working-directory: /tmp/ts-assets
+        run: python -m unittest tools/test_asset_allocation.py
+      - name: Run canonical path layout fixtures
+        working-directory: /tmp/ts-assets
+        run: python -m unittest tools/test_path_layout.py
+      - name: Validate present registry and audit documents
+        working-directory: /tmp/ts-assets
+        run: python tools/validate_registry.py
