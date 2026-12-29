@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/codistic-pawn/TS-assets/blob/main/operations/schemas/operation-envelope.schema.json",
+  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/operations/schemas/operation-envelope.schema.json",
   "title": "Operation Envelope",
   "description": "Canonical schema-version-1 operation checkpoint document persisted by pawn-storage; this is evidence metadata, not a cross-document transaction.",
   "type": "object",
