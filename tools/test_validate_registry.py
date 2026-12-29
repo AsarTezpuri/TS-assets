@@ -487,6 +487,46 @@ class RegistryValidationTests(unittest.TestCase):
             errors = validate_registry.validate_lifecycle_consistency(root, {"project_id": "talesmith"}, {}, {envelope["operation_id"]: envelope})
             self.assertTrue(any("original object is not verified" in error for error in errors), errors)
 
+
+    def test_permanent_deletion_approval_must_match_registered_creator(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/lifecycle-evidence.schema.json",
+                            root / "operations/schemas/lifecycle-evidence.schema.json")
+            record = record_for(root)
+            record["status"] = "trash"
+            (root / "registry/records/2026/12" / f"{record['asset_id']}.json").write_text(
+                json.dumps(record), encoding="utf-8"
+            )
+            envelope = lifecycle_envelope(record, transition="trash_to_permanently_deleted")
+            evidence = envelope["lifecycle_evidence"]
+            evidence["approval"] = {
+                "approval_id": "approval-0001", "project_id": "talesmith",
+                "asset_id": record["asset_id"], "operation_id": envelope["operation_id"],
+                "transition": "trash_to_permanently_deleted",
+                "approver_identity": {"issuer": "https://identity.example", "subject": "creator-1"},
+                "decision": "approved", "approved_at": "2026-12-29T10:00:00+05:30",
+                "scope": "exact_asset_operation", "integrity_reference": "sha256:approval-proof",
+            }
+            registration = {
+                "project_id": "talesmith",
+                "creator_identity": {"issuer": "https://identity.example", "subject": "creator-1"},
+            }
+            errors = validate_registry.validate_lifecycle_consistency(
+                root, registration, {}, {envelope["operation_id"]: envelope}
+            )
+            self.assertEqual(errors, [])
+
+    def test_lifecycle_operation_envelope_requires_lifecycle_evidence(self):
+        from jsonschema import Draft202012Validator, ValidationError
+        schema = json.loads((ROOT / "operations/schemas/operation-envelope.schema.json").read_text(encoding="utf-8"))
+        envelope = lifecycle_envelope(record_for(Path(".")))
+        del envelope["lifecycle_evidence"]
+        with self.assertRaises(ValidationError):
+            Draft202012Validator(schema).validate(envelope)
+
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
