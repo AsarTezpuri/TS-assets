@@ -304,6 +304,25 @@ class RegistryValidationTests(unittest.TestCase):
             errors, _, _ = validate_registry.validate_evidence_documents(root)
             self.assertTrue(any("duplicate event_id" in error for error in errors), errors)
 
+    def test_distinct_asset_ids_cannot_claim_same_binary_path(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schema_dir = root / "registry/schemas"
+            records_dir = root / "registry/records/2026/12"
+            schema_dir.mkdir(parents=True)
+            records_dir.mkdir(parents=True)
+            shutil.copyfile(ROOT / "registry/schemas/asset-record.schema.json",
+                            schema_dir / "asset-record.schema.json")
+            first = record_for(root)
+            second = record_for(root)
+            second["asset_id"] = "ts-th.fu.mo.ni-bg-img-2912.0002"
+            second["stored_filename"] = second["asset_id"] + ".png"
+            # Deliberately reuse the first record's primary path to exercise collision detection.
+            (records_dir / f"{first['asset_id']}.json").write_text(json.dumps(first), encoding="utf-8")
+            (records_dir / f"{second['asset_id']}.json").write_text(json.dumps(second), encoding="utf-8")
+            errors = validate_registry.validate_records(root)
+            self.assertTrue(any("duplicate path claim" in error for error in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()
