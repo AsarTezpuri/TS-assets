@@ -1,99 +1,453 @@
 #!/usr/bin/env python3
-"""Validate the committed TS-assets registry and audit documents.
+"""Read-only validation of the TS-assets project repository snapshot.
 
-This repository stores project-owned metadata. Runtime storage operations live in
-pawn-storage; this script checks the integrity of the metadata snapshot only.
+Runtime storage mutations and remote-provider operations belong to pawn-storage.
+This validator only inspects committed schemas, metadata, evidence and binaries.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import sys
-from pathlib import Path
+from datetime import date, datetime, timezone
+from pathlib import Path, PurePosixPath
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parents[1]
+HARD_QUOTA_BYTES = 800_000_000
+WARNING_THRESHOLDS = (700_000_000, 750_000_000)
+ASSET_ID = re.compile(
+    r"^(?P<project>[a-z0-9]+)-(?P<scope>sh|[a-z]{2}(?:\.[a-z]{2})*)-"
+    r"(?P<purpose>[a-z]{2})-(?P<type>[a-z]{3})-"
+    r"(?P<ddmm>(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2]))\.(?P<serial>[0-9]{4,})$"
+)
+REQUIRED_PATHS = (
+    "assets", "previews", "registry/records", "registry/indexes",
+    "registry/state", "audit", "operations/envelopes",
+)
 
 
-def load_json(path: Path):
+def rel(path: Path, root: Path = ROOT) -> str:
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def load_json(path: Path, root: Path = ROOT):
     try:
         with path.open("r", encoding="utf-8") as handle:
             return json.load(handle)
     except FileNotFoundError as exc:
-        raise ValueError(f"required JSON file is missing: {path.relative_to(ROOT)}") from exc
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"invalid JSON in {path.relative_to(ROOT)}: {exc}") from exc
+        raise ValueError(f"required JSON file is missing: {rel(path, root)}") from exc
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"invalid JSON in {rel(path, root)}: {exc}") from exc
 
 
-def validate_schema_documents() -> list[str]:
+def schema_paths(root: Path = ROOT) -> list[Path]:
+    locations = (
+        root / "registry" / "schemas",
+        root / "registry" / "state",
+        root / "audit" / "schemas",
+        root / "operations" / "schemas",
+    )
+    return sorted(path for folder in locations if folder.is_dir()
+                  for path in folder.rglob("*.schema.json"))
+
+
+def validate_schema_documents(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
-    schema_dir = ROOT / "registry" / "schemas"
-    schema_files = sorted(schema_dir.glob("*.schema.json"))
-    if not schema_files:
-        errors.append("no registry schemas found")
-    for path in schema_files:
+    paths = schema_paths(root)
+    if not paths:
+        return ["no JSON Schema documents found"]
+    try:
+        from jsonschema.validators import validator_for
+    except ImportError:
+        return ["jsonschema is required to validate schema documents"]
+    for path in paths:
         try:
-            schema = load_json(path)
-            if not isinstance(schema, dict) or schema.get("$schema") is None:
-                errors.append(f"{path.relative_to(ROOT)}: missing JSON Schema declaration")
+            schema = load_json(path, root)
+            if not isinstance(schema, dict) or not schema.get("$schema"):
+                errors.append(f"{rel(path, root)}: missing JSON Schema declaration")
                 continue
             if schema.get("type") != "object":
-                errors.append(f"{path.relative_to(ROOT)}: top-level schema type must be object")
+                errors.append(f"{rel(path, root)}: top-level schema type must be object")
+            validator_for(schema).check_schema(schema)
+        except Exception as exc:
+            errors.append(f"{rel(path, root)}: invalid schema: {exc}")
+    return errors
+
+
+def _validator(schema_path: Path, root: Path):
+    from jsonschema import Draft202012Validator, validators
+    schema = load_json(schema_path, root)
+    cls = validators.validator_for(schema)
+    cls.check_schema(schema)
+    return cls(schema, format_checker=cls.FORMAT_CHECKER)
+
+
+def _json_files(folder: Path) -> list[Path]:
+    if not folder.exists():
+        return []
+    return sorted(p for p in folder.rglob("*.json") if p.is_file() and not p.name.endswith(".schema.json"))
+
+
+def validate_records(root: Path = ROOT) -> list[str]:
+    errors: list[str] = []
+    schema_path = root / "registry/schemas/asset-record.schema.json"
+    if not schema_path.is_file():
+        return ["registry/schemas/asset-record.schema.json is missing"]
+    try:
+        validator = _validator(schema_path, root)
+    except Exception as exc:
+        return [f"cannot load asset-record schema: {exc}"]
+
+    seen_ids: dict[str, str] = {}
+    claimed_paths: dict[str, str] = {}
+    records: list[tuple[Path, dict]] = []
+    for path in _json_files(root / "registry/records"):
+        try:
+            record = load_json(path, root)
+            validator.validate(record)
+            if not isinstance(record, dict):
+                errors.append(f"{rel(path, root)}: record must be an object")
+                continue
+            records.append((path, record))
+            asset_id = record["asset_id"]
+            if asset_id in seen_ids:
+                errors.append(f"{rel(path, root)}: duplicate Asset ID {asset_id} also in {seen_ids[asset_id]}")
+            else:
+                seen_ids[asset_id] = rel(path, root)
+
+            match = ASSET_ID.fullmatch(asset_id)
+            if not match:
+                errors.append(f"{rel(path, root)}: Asset ID does not match canonical grammar")
+                continue
             try:
-                from jsonschema.validators import validator_for
-                validator_for(schema).check_schema(schema)
-            except ImportError:
-                pass
+                date(2000, int(match["ddmm"][2:]), int(match["ddmm"][:2]))
+            except ValueError:
+                errors.append(f"{rel(path, root)}: Asset ID contains an impossible DDMM date")
+            scope = record.get("scope", {})
+            expected = {
+                "scope": scope.get("story_code"),
+                "purpose_code": record.get("purpose_code"),
+                "file_type_code": record.get("file_type_code"),
+            }
+            for key, value in expected.items():
+                id_key = {"scope": "scope", "purpose_code": "purpose", "file_type_code": "type"}[key]
+                if value != match[id_key]:
+                    errors.append(f"{rel(path, root)}: {key} does not match Asset ID")
+
+            uploaded = _parse_datetime(record.get("uploaded_at"))
+            local_date = record.get("upload_date_local")
+            if uploaded is None:
+                errors.append(f"{rel(path, root)}: uploaded_at must be timezone-aware")
+            try:
+                parsed_date = date.fromisoformat(local_date)
+            except (TypeError, ValueError):
+                parsed_date = None
+                errors.append(f"{rel(path, root)}: upload_date_local must be an ISO date")
+            if parsed_date:
+                ddmm = parsed_date.strftime("%d%m")
+                if ddmm != match["ddmm"]:
+                    errors.append(f"{rel(path, root)}: Asset ID DDMM does not match upload_date_local")
+                expected_record = f"registry/records/{parsed_date:%Y/%m}/{asset_id}.json"
+                if rel(path, root) != expected_record:
+                    errors.append(f"{rel(path, root)}: non-canonical record path; expected {expected_record}")
+                expected_prefix = f"{parsed_date:%Y/%m/%d}/"
+                stored = record.get("stored_filename")
+                extension = record.get("extension")
+                if stored != asset_id + extension:
+                    errors.append(f"{rel(path, root)}: stored_filename must equal Asset ID plus extension")
+                expected_asset_path = f"assets/{expected_prefix}{asset_id}{extension}"
+                if record.get("repository_path") != expected_asset_path:
+                    errors.append(f"{rel(path, root)}: repository_path must be {expected_asset_path}")
+                preview_path = record.get("preview_path")
+                if preview_path is not None:
+                    expected_preview_prefix = f"previews/{expected_prefix}{asset_id}."
+                    if not preview_path.startswith(expected_preview_prefix):
+                        errors.append(f"{rel(path, root)}: preview_path must use the matching date shard and Asset ID prefix")
+
+            for field in ("repository_path", "preview_path"):
+                value = record.get(field)
+                if value is None:
+                    continue
+                if not _safe_relative_path(value):
+                    errors.append(f"{rel(path, root)}: unsafe {field}: {value!r}")
+                    continue
+                owner = claimed_paths.get(value)
+                if owner:
+                    errors.append(f"{rel(path, root)}: duplicate path claim {value} also used by {owner}")
+                else:
+                    claimed_paths[value] = rel(path, root)
+        except Exception as exc:
+            errors.append(f"{rel(path, root)}: {exc}")
+    return errors
+
+
+def _parse_datetime(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
+
+
+def _safe_relative_path(value: str) -> bool:
+    if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
+        return False
+    path = PurePosixPath(value)
+    if path.is_absolute() or any(part in ("", ".", "..") for part in value.split("/")):
+        return False
+    if path.parts and (":" in path.parts[0] or path.parts[0] == ".git"):
+        return False
+    return True
+
+
+def _resolve_managed_path(root: Path, value: str) -> Path | None:
+    if not _safe_relative_path(value):
+        return None
+    current = root
+    for part in PurePosixPath(value).parts:
+        current = current / part
+        if current.is_symlink():
+            return None
+    try:
+        current.resolve(strict=False).relative_to(root.resolve())
+    except (OSError, ValueError):
+        return None
+    return current
+
+
+def validate_state_documents(root: Path = ROOT) -> list[str]:
+    errors: list[str] = []
+    schema_map = {
+        "project-registration": root / "registry/state/project-registration.schema.json",
+        "asset-id-allocations": root / "registry/state/asset-id-allocations.schema.json",
+    }
+    for label, schema_path in schema_map.items():
+        if not schema_path.is_file():
+            errors.append(f"required state schema is missing: {rel(schema_path, root)}")
+    if errors:
+        return errors
+    state_files = _json_files(root / "registry/state")
+    for path in state_files:
+        name = path.name
+        if name in ("project-registration.json", "project.json"):
+            schema_path = schema_map["project-registration"]
+        elif name in ("asset-id-allocations.json", "allocations.json"):
+            schema_path = schema_map["asset-id-allocations"]
+        else:
+            errors.append(f"{rel(path, root)}: unrecognised state document filename")
+            continue
+        try:
+            _validator(schema_path, root).validate(load_json(path, root))
+        except Exception as exc:
+            errors.append(f"{rel(path, root)}: {exc}")
+    return errors
+
+
+def validate_registration_invariants(root: Path = ROOT) -> tuple[list[str], dict | None]:
+    errors: list[str] = []
+    candidates = [root / "registry/state/project-registration.json", root / "registry/state/project.json"]
+    path = next((p for p in candidates if p.is_file()), None)
+    if path is None:
+        return errors, None  # Production registration is intentionally uninitialised.
+    try:
+        data = load_json(path, root)
+    except ValueError as exc:
+        return [str(exc)], None
+    expected = {
+        "project_id": "talesmith", "project_code": "ts",
+        "repository_owner": "AsarTezpuri", "repository_name": "TS-assets",
+        "default_branch": "main",
+    }
+    for key, value in expected.items():
+        if data.get(key) != value:
+            errors.append(f"{rel(path, root)}: {key} must be {value!r}")
+    quota = data.get("quota_policy", {})
+    if quota.get("hard_limit_bytes") != HARD_QUOTA_BYTES:
+        errors.append(f"{rel(path, root)}: hard quota must be {HARD_QUOTA_BYTES}")
+    if tuple(quota.get("warning_thresholds_bytes", ())) != WARNING_THRESHOLDS:
+        errors.append(f"{rel(path, root)}: warning thresholds must be {list(WARNING_THRESHOLDS)}")
+    for required in REQUIRED_PATHS:
+        if required not in data.get("required_paths", []):
+            errors.append(f"{rel(path, root)}: required_paths is missing {required}")
+        target = root / required
+        if not target.is_dir() or target.is_symlink():
+            errors.append(f"{rel(path, root)}: required directory missing or unsafe: {required}")
+    try:
+        ZoneInfo(data["timezone"])
+    except (KeyError, ZoneInfoNotFoundError, TypeError):
+        errors.append(f"{rel(path, root)}: timezone must be a valid IANA timezone")
+    created, updated = _parse_datetime(data.get("created_at")), _parse_datetime(data.get("updated_at"))
+    if created is None or updated is None:
+        errors.append(f"{rel(path, root)}: created_at and updated_at must be timezone-aware")
+    elif updated < created:
+        errors.append(f"{rel(path, root)}: updated_at cannot precede created_at")
+    return errors, data
+
+
+def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str, dict], dict[str, dict]]:
+    errors: list[str] = []
+    schema_specs = (
+        (root / "audit/schemas/audit-event.schema.json", root / "audit", "audit"),
+        (root / "operations/schemas/operation-envelope.schema.json", root / "operations/envelopes", "operation"),
+    )
+    audits: dict[str, dict] = {}
+    operations: dict[str, dict] = {}
+    for schema_path, folder, kind in schema_specs:
+        if not schema_path.is_file():
+            errors.append(f"required {kind} schema is missing: {rel(schema_path, root)}")
+            continue
+        for path in _json_files(folder):
+            try:
+                doc = load_json(path, root)
+                _validator(schema_path, root).validate(doc)
+                if kind == "audit":
+                    if path.parent != folder / doc.get("occurred_at", "")[:4] / doc.get("occurred_at", "")[5:7]:
+                        errors.append(f"{rel(path, root)}: audit path must be sharded by UTC year/month")
+                    key = doc["operation_id"]
+                    if key in audits:
+                        errors.append(f"{rel(path, root)}: duplicate audit operation_id {key}")
+                    audits[key] = doc
+                else:
+                    expected = folder / f"{doc.get('operation_id')}.json"
+                    if path != expected:
+                        errors.append(f"{rel(path, root)}: operation envelope filename must match operation_id")
+                    key = doc["operation_id"]
+                    if key in operations:
+                        errors.append(f"{rel(path, root)}: duplicate operation_id {key}")
+                    operations[key] = doc
             except Exception as exc:
-                errors.append(f"{path.relative_to(ROOT)}: invalid schema: {exc}")
+                errors.append(f"{rel(path, root)}: {exc}")
+    return errors, audits, operations
+
+
+def validate_binary_inventory(root: Path = ROOT) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    records_dir = root / "registry/records"
+    referenced: set[str] = set()
+    used_bytes = 0
+    for record_path in _json_files(records_dir):
+        try:
+            record = load_json(record_path, root)
         except ValueError as exc:
             errors.append(str(exc))
-    return errors
+            continue
+        if not isinstance(record, dict):
+            continue
+        status = record.get("status")
+        for field, size_field, hash_field in (
+            ("repository_path", "size_bytes", "sha256"),
+            ("preview_path", "preview_size_bytes", None),
+        ):
+            value = record.get(field)
+            if value is None:
+                continue
+            referenced.add(value)
+            target = _resolve_managed_path(root, value)
+            if target is None:
+                errors.append(f"{rel(record_path, root)}: unsafe or symlinked {field}: {value}")
+                continue
+            if status == "permanently_deleted":
+                if target.exists():
+                    errors.append(f"{rel(record_path, root)}: permanently deleted object still exists: {value}")
+                continue
+            if status not in ("active", "trash"):
+                continue
+            if not target.is_file():
+                errors.append(f"{rel(record_path, root)}: referenced binary missing or not a regular file: {value}")
+                continue
+            actual_size = target.stat().st_size
+            expected_size = record.get(size_field)
+            if actual_size != expected_size:
+                errors.append(f"{rel(record_path, root)}: {value} size {actual_size} != recorded {expected_size}")
+            if hash_field:
+                digest = hashlib.sha256()
+                with target.open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                if digest.hexdigest().lower() != str(record.get(hash_field, "")).lower():
+                    errors.append(f"{rel(record_path, root)}: {value} SHA-256 mismatch")
+            used_bytes += actual_size
+    if used_bytes > HARD_QUOTA_BYTES:
+        errors.append(f"logical binary usage {used_bytes} exceeds hard quota {HARD_QUOTA_BYTES}")
+    for folder in (root / "assets", root / "previews"):
+        if folder.exists():
+            for path in sorted(folder.rglob("*")):
+                if path.is_symlink():
+                    errors.append(f"{rel(path, root)}: symlink is not permitted in managed binary roots")
+                elif path.is_file() and path.name != ".gitkeep":
+                    relative = rel(path, root)
+                    if relative not in referenced:
+                        warnings.append(f"orphan candidate: {relative}")
+    return errors, warnings
 
 
-def validate_records() -> list[str]:
+def validate_cross_document_consistency(
+    records_root: Path = ROOT, registration: dict | None = None,
+    audits: dict[str, dict] | None = None, operations: dict[str, dict] | None = None,
+) -> list[str]:
     errors: list[str] = []
-    schema_path = ROOT / "registry" / "schemas" / "asset-record.schema.json"
-    if not schema_path.exists():
-        return ["registry/schemas/asset-record.schema.json is missing"]
-    schema = load_json(schema_path)
-    records_dir = ROOT / "registry" / "records"
-    for path in sorted(records_dir.glob("*.json")):
+    audits, operations = audits or {}, operations or {}
+    for path in _json_files(records_root / "registry/records"):
         try:
-            record = load_json(path)
-            from jsonschema import Draft202012Validator
-            Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(record)
-        except ImportError:
-            errors.append("jsonschema is required to validate asset records")
-            break
-        except Exception as exc:
-            errors.append(f"{path.relative_to(ROOT)}: {exc}")
-    return errors
-
-
-def validate_state_documents() -> list[str]:
-    errors: list[str] = []
-    for relative in (
-        "registry/state/asset-id-allocations.schema.json",
-        "registry/state/project-registration.schema.json",
-    ):
-        path = ROOT / relative
-        if path.exists():
+            record = load_json(path, records_root)
+        except ValueError:
+            continue
+        operation_id = record.get("operation_id")
+        envelope = operations.get(operation_id)
+        audit = audits.get(operation_id)
+        if not envelope:
+            errors.append(f"{rel(path, records_root)}: no operation envelope for {operation_id}")
+        if not audit:
+            errors.append(f"{rel(path, records_root)}: no audit event for {operation_id}")
+        for doc_kind, doc in (("operation", envelope), ("audit", audit)):
+            if doc and doc.get("project_id") != record.get("project_id"):
+                errors.append(f"{rel(path, records_root)}: {doc_kind} project_id conflicts with asset record")
+    if registration:
+        for path in _json_files(records_root / "registry/records"):
             try:
-                load_json(path)
-            except ValueError as exc:
-                errors.append(str(exc))
-        else:
-            errors.append(f"required state schema is missing: {relative}")
+                record = load_json(path, records_root)
+            except ValueError:
+                continue
+            if record.get("project_id") != registration.get("project_id"):
+                errors.append(f"{rel(path, records_root)}: project_id conflicts with project registration")
+            if record.get("purpose_code") not in registration.get("allowed_purpose_codes", []):
+                errors.append(f"{rel(path, records_root)}: purpose_code is not in project catalogue")
+            if record.get("file_type_code") not in registration.get("allowed_file_type_codes", []):
+                errors.append(f"{rel(path, records_root)}: file_type_code is not in project catalogue")
     return errors
 
 
 def main() -> int:
-    errors = validate_schema_documents() + validate_records() + validate_state_documents()
+    errors = validate_schema_documents()
+    errors += validate_state_documents()
+    registration_errors, registration = validate_registration_invariants()
+    errors += registration_errors
+    errors += validate_records()
+    evidence_errors, audits, operations = validate_evidence_documents()
+    errors += evidence_errors
+    errors += validate_cross_document_consistency(ROOT, registration, audits, operations)
+    binary_errors, warnings = validate_binary_inventory()
+    errors += binary_errors
+    if warnings:
+        print("TS-assets inventory warnings:")
+        for warning in warnings:
+            print(f" - {warning}")
     if errors:
         print("TS-assets validation failed:")
         for error in errors:
             print(f" - {error}")
         return 1
-    print("TS-assets registry schemas, records, and state documents are valid.")
+    print("TS-assets schemas, records, state, evidence, paths and binary inventory are valid.")
+    if registration is None:
+        print("Project registration is intentionally uninitialised; no production state was created.")
     return 0
 
 
