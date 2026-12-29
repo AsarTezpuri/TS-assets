@@ -4,7 +4,7 @@
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
 **Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.
 
-**Latest implementation updates (2026-12-29):** PR #1 merged as `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`; PR #2 merged as `a30943369d190c47b521a7fce7ecde1bb17cfe3039b11259576e195cf385209b`; PR #3 merged as `8c06d7d71352fa8090738222982e2fb2b16cf72da132bb94347ea9efefd37c02`; PR #4 merged as `1e070aac8a048ffd21d47d4ceee89e8bb6c116e87aeee5704064ea8d3dd1854b`. All applicable registry/layout CI runs passed. Schema, record, evidence-gap, binary, path, identity, chronology, allocation, dependency-structure, and negative-fixture checks are implemented. PR #5 (allocation reconciliation negative coverage) merged as `b38da42ea47f42490d762e65378d72b65e5459269b6bd1cb323e8bb0efac2cd2`; its latest-head CI passed. Full lifecycle/dependency-graph enforcement and production-state verification remain open.
+**Latest implementation updates (2026-12-29):** PRs #1–#5 remain merged with their recorded milestones. PR #8 merged as `e12b4693f17d37a4d4049bf8097a715992effe61066e62decb996b0ac7bebb8e` (dependency catalogue/graph validation); PR #9 merged as `389c3272792c36b38ff3b4ae6902da32ca3e344fd9383cf8fdfdc7eb69040eb1` (lifecycle evidence schema and cross-document validation); PR #10 merged as `8498d18d0ee353ffd6c372aede80a14cbd3b3b01baa8e85f7101dbe2c22c136f` (frozen bulk manifests and per-asset binding); PR #11 merged as `ed1ea96ea08a2f2084667e53f027bb15eeb9ef199e2d930715df928ef703b270` (blocking dependents block every lifecycle transition). Latest applicable registry/layout CI passed for each implementation PR. Provider authentication, runtime CAS/idempotency/recovery, full bulk execution reconciliation, production initialisation, and TaleSmith integration remain separate gates.
 
 ---
 
@@ -56,6 +56,7 @@ The repository must retain the project-specific roots and their intended roles:
 - `registry/state/` — project registration and durable allocation state.
 - `audit/` — append-only audit evidence and schemas.
 - `operations/envelopes/` — operation envelopes/evidence and schemas.
+- `operations/manifests/` — frozen bulk/date-scoped lifecycle manifests.
 - `docs/` — repository, contract, and operational documentation.
 - `tools/` — validators and automated tests.
 
@@ -108,14 +109,17 @@ Legend:
 
 ### Lifecycle evidence-contract approval gate
 
-- [x] L1–L8 decisions approved on 2026-12-29 under the user's explicit delegation to the assistant.
+- [x] L1–L8 decisions approved on 2026-12-29 under the user's explicit delegation.
 - [x] Normative contract recorded in `docs/operations/lifecycle-evidence-contract.md`.
-- [x] Enforce the approved dependency-kind catalogue, resolve blocking references, and reject blocking dependency cycles (PR pending).\n- [ ] Implement lifecycle operation/approval/remote-object evidence schemas and read-only validation.
-- [x] Add negative fixtures for unknown dependency kinds, unresolved blocking references, and blocking cycles (PR pending).\n- [x] Add negative/positive fixtures for direct-delete prohibition, required creator approval, creator identity match, preview intentional absence, dependency blocking, and remote verification completeness (PR #9 merged; registry and layout CI passed).\n- [ ] Add remaining concurrency/idempotency enforcement and complete bulk-manifest execution reconciliation.
-- [ ] Complete pawn-storage engine implementation for trusted creator authentication, provider proof, CAS/idempotency, and recovery in its own repository after TS-assets contract validation.
+- [x] L2 dependency classes, blocking-reference resolution, cycle detection, and negative fixtures (PR #8 merged; registry and layout CI passed).
+- [x] L1/L3/L4/L5/L6 structural evidence schema and read-only checks: allowed transitions, creator approval bound to registered identity, object evidence, expected revision, original/preview synchronisation, and remote verification classification (PR #9 merged; registry and layout CI passed).
+- [x] L8 frozen manifest schema, canonical SHA-256 digest, sorted unique target set, dependency snapshot, and per-asset operation binding (PR #10 merged; registry and layout CI passed).
+- [x] Active and Trash blocking dependents block every lifecycle transition (PR #11 merged; registry CI passed).
+- [ ] Complete whole-manifest operation-set/aggregate-outcome reconciliation.
+- [ ] Implement pawn-storage runtime enforcement: authenticated creator approval, provider-specific remote proof, compare-and-swap, idempotency, recovery, and append-only audit writes.
 - [ ] Keep production initialisation and TaleSmith integration behind their separate explicit gates.
 
-The approved contract is authoritative. Existing schemas/validators are not yet claimed to enforce the full contract.
+**Boundary:** TS-assets validates persisted evidence structure and cross-document consistency. It cannot independently authenticate an actor or prove that a remote provider's absence claim is truthful. Existing validators do not execute lifecycle operations or mutate production state.
 
 ### Registry, operation, and audit consistency
 - [x] Loop 010 — Registry/operation/audit consistency milestone recorded as merged.
@@ -126,12 +130,13 @@ The approved contract is authoritative. Existing schemas/validators are not yet 
 - [x] Keep validation read-only; no registry rollback or mutation is performed.
 
 ### Remaining validation and delivery gates
-- [ ] Complete lifecycle-transition evidence validation, including dependency checks, creator approval, remote-absence proof, and original/preview synchronisation.
+- [x] Complete TS-assets read-only lifecycle evidence validation for dependency rules, allowed transitions, creator approval binding, original/preview synchronisation, remote-proof classification, and frozen manifest binding.
+- [ ] Complete whole-manifest operation-set and aggregate-outcome reconciliation.
 - [ ] Complete comprehensive repository-integrity validation across all relevant directories and document types.
 - [x] Implement durable allocation reconciliation and high-water-mark checks; broaden fixtures for additional allocation edge cases.
 - [x] Implement canonical record/asset/preview/evidence path checks and project-timezone upload-date checks; broaden boundary-date fixtures.
 - [x] Implement project-registration identity, required-path, timezone, chronology, catalogue, and quota invariants; production registration remains uninitialised.
-- [x] Run all current positive and negative tests and inspect actual registry/layout CI logs; lifecycle/dependency tests remain a separate pending gate.
+- [x] Run all current positive and negative tests and inspect actual registry/layout CI logs, including lifecycle/dependency/bulk-manifest fixtures.
 - [ ] Only after the above gates pass, consider controlled production initialisation.
 - [ ] Keep production assets, production registry records, provider calls, and TaleSmith integration disabled until their explicit later gates are approved.
 - [ ] Perform TaleSmith/pawn-storage end-to-end integration as a separate milestone.
@@ -182,16 +187,20 @@ This section records the current review findings. “Correction needed” means 
 - [x] `registry/state/project-registration.schema.json`
 - [x] `registry/state/asset-id-allocations.schema.json`
 - [x] `audit/schemas/audit-event.schema.json`
-- [x] `operations/schemas/operation-envelope.schema.json`\n- [x] `operations/schemas/lifecycle-evidence.schema.json`\n- [x] `operations/schemas/bulk-manifest.schema.json`
+- [x] `operations/schemas/operation-envelope.schema.json`
+- [x] `operations/schemas/lifecycle-evidence.schema.json`
+- [x] `operations/schemas/bulk-manifest.schema.json`
 
 - [x] Validate every schema document, including registry, state, audit, and operation schemas.
 - [x] Validate every present state, record, event, and envelope instance; production instances remain uninitialised.
-- [x] Add cross-document invariants for identity, operation/audit gaps, allocation high-water marks, and canonical paths; lifecycle transition invariants remain pending.
+- [x] Add cross-document invariants for identity, operation/audit gaps, allocation high-water marks, canonical paths, dependency graph, lifecycle evidence, and frozen bulk-manifest bindings.
 
 ### Validator and test code — correction required
 
 - [x] `tools/validate_registry.py` — relevant; retain and strengthen.
   - [x] Discover asset records recursively so canonical nested paths are validated.
+  - [x] Validate dependency catalogue, blocking reference resolution, cycle detection, and dependent blockers for every lifecycle transition.
+  - [x] Validate lifecycle transition/status/revision, creator approval identity, original/preview evidence, remote verification classification, and bulk manifest binding.
   - [x] Validate all registry, state, audit, and operation schema families.
   - [x] Validate present project-registration and allocation state instances.
   - [x] Validate present audit events and operation envelopes.
@@ -201,6 +210,7 @@ This section records the current review findings. “Correction needed” means 
 
 - [x] `tools/test_validate_registry.py` — relevant; retain and strengthen.
   - [x] Add negative fixtures for nested record path errors and duplicate IDs.
+  - [x] Add lifecycle and bulk-manifest fixtures for direct-delete prohibition, approval, creator identity, partial remote verification, dependent blockers, digest tampering, duplicate targets, and exact operation binding.
   - [x] Add negative fixtures for missing audit/envelope evidence classification, orphaned evidence, duplicate event IDs, repeated checkpoints, project identity, timezone, and chronology.
 
 - [x] `tools/test_binary_inventory.py` — relevant; retain and strengthen.
@@ -233,6 +243,7 @@ This section records the current review findings. “Correction needed” means 
 - [x] `previews/.gitkeep`
 - [x] `audit/.gitkeep`
 - [x] `operations/envelopes/.gitkeep`
+- [x] `operations/manifests/.gitkeep`
 - [x] `registry/indexes/.gitkeep`
 - [x] `registry/records/.gitkeep`
 - [x] `registry/state/.gitkeep`
