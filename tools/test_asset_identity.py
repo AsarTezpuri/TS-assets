@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSET_ID = re.compile(r"^[a-z0-9]+-(?:sh|[a-z]{2}(?:\\.[a-z]{2})*)-[a-z]{2}-[a-z]{3}-(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])\\.[0-9]{4,}$")
+ASSET_ID = re.compile(r"^[a-z0-9]+-(?:sh|[a-z]{2}(?:\.[a-z]{2})*)-[a-z]{2}-[a-z]{3}-(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])\.[0-9]{4,}$")
 
 
 class AssetIdentityTests(unittest.TestCase):
