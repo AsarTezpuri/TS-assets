@@ -46,3 +46,17 @@ Active and Trash records continue to count primary and preview bytes. Permanentl
 ## Safety boundary
 
 No production registration, operation envelope, asset record, audit event, binary, preview or quota reservation is created by this contract. Validation remains read-only. Any future repair command requires a separate explicit approval workflow, actor identity, evidence capture and compare-and-swap protection.
+
+
+## Approved lifecycle evidence validation
+
+The approved L1–L8 contract is recorded in
+`docs/operations/lifecycle-evidence-contract.md`. Operation envelopes may carry
+a `lifecycle_evidence` object validated against
+`operations/schemas/lifecycle-evidence.schema.json`. The read-only validator
+cross-checks operation, project, Asset ID, transition, expected revision,
+registered creator approval, original/preview outcomes, and blocking dependents.
+A remote-verified checkpoint requires every applicable object to be verified;
+an intentionally absent preview must be explicitly represented. Provider
+authentication and the truth of provider responses remain pawn-storage adapter
+responsibilities.
