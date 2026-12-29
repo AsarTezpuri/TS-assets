@@ -76,5 +76,24 @@
       "type": "object",
       "description": "Required by the project contract for lifecycle operations; validated against lifecycle-evidence.schema.json."
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation_type": {
+            "const": "lifecycle"
+          }
+        },
+        "required": [
+          "operation_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "lifecycle_evidence"
+        ]
+      }
+    }
+  ]
 }
