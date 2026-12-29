@@ -2,7 +2,7 @@
 
 **Repository:** `AsarTezpuri/TS-assets`  
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
-**Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.\n\n**Latest implementation update (2026-12-29):** PR #1 merged as commit `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`. The registry and layout workflows passed on the final PR revision. This batch corrected repository identity references and strengthened schema, record, evidence, binary, path, and allocation validation. Lifecycle/dependency enforcement and several dedicated negative fixtures remain open.
+**Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.\n\n**Latest implementation updates (2026-12-29):** PR #1 merged as `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`; PR #2 merged as `a30943369d190c47b521a7fce7ecde1bb17cfe3039b11259576e195cf385209b`. Both PRs passed their applicable CI checks. The work corrected repository identity references and strengthened schema, record, evidence-gap, binary, path, identity, chronology, and allocation validation. Full lifecycle/dependency enforcement, production-state verification, and remaining edge-case fixtures are still open.
 
 ---
 
@@ -113,7 +113,7 @@ Legend:
 - [x] Keep validation read-only; no registry rollback or mutation is performed.
 
 ### Remaining validation and delivery gates
-- [ ] Complete operation-envelope schema and lifecycle-evidence validation.
+- [ ] Complete lifecycle-transition evidence validation, including dependency checks, creator approval, remote-absence proof, and original/preview synchronisation.
 - [ ] Complete comprehensive repository-integrity validation across all relevant directories and document types.
 - [x] Implement durable allocation reconciliation and high-water-mark checks; broaden fixtures for additional allocation edge cases.
 - [x] Implement canonical record/asset/preview/evidence path checks and project-timezone upload-date checks; broaden boundary-date fixtures.
@@ -144,10 +144,10 @@ This section records the current review findings. “Correction needed” means 
   - [ ] Verify documented allocation scope, durable high-water marks, and no-reuse behaviour against implementation.
 
 - [x] `docs/operations/asset-identity-validation.md` — relevant and retained.
-  - [ ] Ensure the documented ID grammar, upload-date semantics, and metadata requirements are fully tested.
+  - [x] Align and test ID grammar, positive serials, story/shared marker semantics, upload-date/timezone conversion, and record chronology.
 
 - [x] `docs/operations/audit-operation-consistency.md` — relevant and retained.
-  - [ ] Ensure all described cross-document checks are implemented and exercised by negative fixtures.
+  - [x] Implement and test document-layer identity checks, audit-gap/orphan classification, globally unique event IDs, and distinct audit checkpoint handling.\n  - [ ] Complete lifecycle transition ordering and creator-approval/remote-absence evidence checks.
 
 - [x] `docs/operations/binary-inventory-validation.md` — relevant and retained.
   - [x] Align primary/preview size and SHA-256 claims with the validator and asset-record schema.
@@ -160,7 +160,7 @@ This section records the current review findings. “Correction needed” means 
   - [ ] Implement or accurately qualify the documented project identity, path, timezone, catalogue, and quota invariants.
 
 - [x] `docs/operations/reconciliation.md` — relevant and retained.
-  - [ ] Ensure every documented reconciliation category is implemented and covered by tests.
+  - [ ] Complete lifecycle/dependency transition checks and the remaining reconciliation edge-case fixtures; current document-layer and binary/allocation checks are implemented.
 
 ### Schemas — retain and validate
 
@@ -172,7 +172,7 @@ This section records the current review findings. “Correction needed” means 
 
 - [ ] Validate every schema document, including schemas outside `registry/schemas/`.
 - [ ] Validate real state/record/event/envelope instances against their corresponding schemas.
-- [ ] Add cross-document invariants that JSON Schema alone cannot express.
+- [x] Add cross-document invariants for identity, operation/audit gaps, allocation high-water marks, and canonical paths; lifecycle transition invariants remain pending.
 
 ### Validator and test code — correction required
 
@@ -186,19 +186,19 @@ This section records the current review findings. “Correction needed” means 
   - [ ] Add primary/preview binary size and SHA-256 checks, missing/orphan detection, and quota accounting where required by the approved contract.
 
 - [x] `tools/test_validate_registry.py` — relevant; retain and strengthen.
-  - [x] Add negative fixtures for nested record path errors and duplicate IDs.\n  - [ ] Add dedicated negative fixtures for missing evidence, malformed state, and cross-document identity conflicts.
+  - [x] Add negative fixtures for nested record path errors and duplicate IDs.\n  - [x] Add negative fixtures for missing audit/envelope evidence classification, orphaned evidence, duplicate event IDs, repeated checkpoints, project identity, timezone, and chronology.
 
 - [x] `tools/test_binary_inventory.py` — relevant; retain and strengthen.
   - [x] Test primary/preview byte-size and hash verification, mismatch rejection, and permanently-deleted-object presence.\n  - [ ] Add dedicated missing-preview, orphan-reporting, quota-boundary, and symlink-escape fixtures.
 
 - [x] `tools/test_asset_identity.py` — relevant; retain and strengthen.
-  - [ ] Test nested record discovery, duplicate IDs/paths, canonical date shards, upload timestamp metadata, and invalid ID cases.
+  - [ ] Expand this dedicated suite for nested records, duplicate path claims, impossible calendar dates, and shared/story marker edge cases (some are currently covered in registry-validator fixtures).
 
 - [x] `tools/test_asset_allocation.py` — relevant; retain and strengthen.
   - [x] Test durable allocation high-water marks and permit gaps above the highest registered serial.\n  - [ ] Add remaining allocation-state negative fixtures; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility.
 
 - [x] `tools/test_path_layout.py` — relevant; retain and strengthen.
-  - [ ] Test canonical date-sharded record paths and path/time consistency, not only directory presence, symlinks, and containment.
+  - [ ] Add dedicated temporary-fixture tests for canonical date-sharded record paths, parent-symlink escape, and path/time boundary cases (nested-record path checks currently live in registry-validator tests).
 
 ### CI workflows
 
