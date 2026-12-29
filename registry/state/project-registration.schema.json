@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://github.com/codistic-pawn/TS-assets/blob/main/registry/state/project-registration.schema.json",
+  "title":"Project Registration",
+  "description":"Canonical persisted project registration document. The TS-assets read-only validator checks project-specific identity, catalogue, timezone and repository-layout invariants; pawn-storage owns runtime mutation and guarded operations.",
+  "type":"object","additionalProperties":false,
+  "required":["schema_version","project_id","project_code","repository_owner","repository_name","default_branch","required_paths","quota_policy","timezone","allowed_purpose_codes","allowed_file_type_codes","status","created_at","updated_at"],
+  "properties":{
+    "schema_version":{"const":1},"project_id":{"type":"string","minLength":2,"maxLength":63,"pattern":"^[a-z0-9][a-z0-9._-]{1,62}$"},
+    "project_code":{"type":"string","pattern":"^[a-z0-9]+$"},"repository_owner":{"type":"string","pattern":"^[A-Za-z0-9_.-]+$"},
+    "repository_name":{"type":"string","pattern":"^[A-Za-z0-9_.-]+$"},"default_branch":{"type":"string","minLength":1},
+    "required_paths":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/repositoryPath"}},
+    "quota_policy":{"type":"object","additionalProperties":false,"required":["hard_limit_bytes","warning_thresholds_bytes"],"properties":{"hard_limit_bytes":{"type":"integer","minimum":1},"warning_thresholds_bytes":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"integer","minimum":0}}}},
+    "timezone":{"type":"string","minLength":1,"description":"IANA timezone name; validate against the runtime timezone database."},
+    "allowed_purpose_codes":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^[a-z]{2}$"}},
+    "allowed_file_type_codes":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^[a-z]{3}$"}},
+    "status":{"type":"string","enum":["active","suspended","archived"]},
+    "created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"}
+  },
+  "$defs":{"repositoryPath":{"type":"string","minLength":1,"pattern":"^(?!/)(?!.*\\\\)(?!.*(^|/)\\.\\.?(/|$)).+$","description":"Safe repository-relative POSIX path; runtime validation also rejects empty segments and traversal."}}
+}
