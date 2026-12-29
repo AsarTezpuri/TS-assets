@@ -1,7 +1,7 @@
 """Tests for the TS-assets registry validation entry point."""
 import unittest
 
-import validate_registry
+from tools import validate_registry
 
 
 class RegistryValidationTests(unittest.TestCase):
