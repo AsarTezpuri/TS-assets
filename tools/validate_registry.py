@@ -26,6 +26,11 @@ REQUIRED_PATHS = (
     "assets", "previews", "registry/records", "registry/indexes",
     "registry/state", "audit", "operations/envelopes", "operations/manifests", "operations/bulk-results",
 )
+METADATA_ROOTS = (
+    "registry/records", "registry/indexes", "registry/state", "registry/schemas",
+    "audit", "operations/envelopes", "operations/manifests", "operations/bulk-results",
+    "operations/schemas",
+)
 
 
 def rel(path: Path, root: Path = ROOT) -> str:
@@ -56,6 +61,40 @@ def schema_paths(root: Path = ROOT) -> list[Path]:
                   for path in folder.rglob("*.schema.json"))
 
 
+def validate_repository_roots(root: Path = ROOT) -> list[str]:
+    errors: list[str] = []
+    for relative in REQUIRED_PATHS:
+        target = root / relative
+        if target.is_symlink() or not target.is_dir():
+            errors.append(f"required repository directory is missing or unsafe: {relative}")
+    return errors
+
+
+def validate_metadata_tree(root: Path = ROOT) -> list[str]:
+    """Reject symlinks and unrecognised non-JSON files in managed metadata roots."""
+    errors: list[str] = []
+    for relative in METADATA_ROOTS:
+        folder = root / relative
+        if not folder.exists() and not folder.is_symlink():
+            continue
+        if folder.is_symlink() or not folder.is_dir():
+            errors.append(f"metadata root is not a safe directory: {relative}")
+            continue
+        for path in sorted(folder.rglob("*")):
+            relative_path = rel(path, root)
+            if path.is_symlink():
+                errors.append(f"{relative_path}: symlink is not permitted in metadata roots")
+                continue
+            try:
+                path.resolve(strict=False).relative_to(root.resolve())
+            except (OSError, ValueError):
+                errors.append(f"{relative_path}: metadata path escapes repository root")
+                continue
+            if path.is_file() and path.name != ".gitkeep" and path.suffix.lower() != ".json":
+                errors.append(f"{relative_path}: unrecognised non-JSON file in metadata root")
+    return errors
+
+
 def validate_schema_documents(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     paths = schema_paths(root)
@@ -67,6 +106,9 @@ def validate_schema_documents(root: Path = ROOT) -> list[str]:
         return ["jsonschema is required to validate schema documents"]
     for path in paths:
         try:
+            if path.is_symlink():
+                errors.append(f"{rel(path, root)}: schema symlink is not permitted")
+                continue
             schema = load_json(path, root)
             if not isinstance(schema, dict) or not schema.get("$schema"):
                 errors.append(f"{rel(path, root)}: missing JSON Schema declaration")
@@ -90,7 +132,7 @@ def _validator(schema_path: Path, root: Path):
 def _json_files(folder: Path) -> list[Path]:
     if not folder.exists():
         return []
-    return sorted(p for p in folder.rglob("*.json") if p.is_file() and not p.name.endswith(".schema.json"))
+    return sorted(p for p in folder.rglob("*.json") if p.is_file() and not p.is_symlink() and not p.name.endswith(".schema.json"))
 
 
 def validate_records(root: Path = ROOT, timezone_name: str | None = None, project_code: str | None = None) -> list[str]:
@@ -953,7 +995,9 @@ def validate_allocation_reconciliation(root: Path = ROOT, registration: dict | N
 
 
 def main() -> int:
-    errors = validate_schema_documents()
+    errors = validate_repository_roots()
+    errors += validate_metadata_tree()
+    errors += validate_schema_documents()
     errors += validate_state_documents()
     registration_errors, registration = validate_registration_invariants()
     errors += registration_errors
