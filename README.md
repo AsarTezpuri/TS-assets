@@ -16,4 +16,5 @@ See [docs/repository-layout.md](docs/repository-layout.md) for the directory str
 
 Read-only registry, audit, operation, Asset ID, timezone, canonical paths, and binary integrity
 checks, including project registration and durable serial allocation, are documented under [docs/operations](docs/operations/). Production
-registration and asset records remain uninitialized until the trusted storage-engine initialization workflow is approved and implemented.
+registration and asset records remain uninitialized until the trusted
+storage-engine initialization workflow is approved and implemented.
