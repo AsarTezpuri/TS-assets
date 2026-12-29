@@ -564,6 +564,8 @@ def validate_lifecycle_consistency(
             if manifest is None:
                 errors.append(f"{prefix}: referenced frozen bulk manifest {manifest_id!r} is missing")
             else:
+                if bulk_binding.get("transition") != manifest.get("transition"):
+                    errors.append(f"{prefix}: bulk manifest binding transition does not match frozen manifest")
                 if bulk_binding.get("manifest_digest") != manifest.get("manifest_digest"):
                     errors.append(f"{prefix}: bulk manifest digest does not match frozen manifest")
                 if bulk_binding.get("target_count") != manifest.get("target_count"):
