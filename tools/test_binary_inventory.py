@@ -96,6 +96,69 @@ class BinaryInventoryTests(unittest.TestCase):
             errors, _ = validate_registry.validate_binary_inventory(root)
             self.assertTrue(any("permanently deleted object still exists" in error for error in errors), errors)
 
+    def test_missing_preview_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "assets").mkdir()
+            (root / "previews").mkdir()
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            primary = b"primary"
+            (root / "assets/source.bin").write_bytes(primary)
+            record = {
+                "status": "active",
+                "repository_path": "assets/source.bin",
+                "size_bytes": len(primary),
+                "sha256": hashlib.sha256(primary).hexdigest(),
+                "preview_path": "previews/missing.webp",
+                "preview_size_bytes": 3,
+                "preview_sha256": hashlib.sha256(b"pre").hexdigest(),
+            }
+            (root / "registry/records/2026/12/source.json").write_text(json.dumps(record), encoding="utf-8")
+            errors, _ = validate_registry.validate_binary_inventory(root)
+            self.assertTrue(any("referenced binary missing" in error for error in errors), errors)
+
+    def test_orphan_candidate_is_reported_without_mutation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "assets").mkdir()
+            orphan = root / "assets/unreferenced.bin"
+            orphan.write_bytes(b"orphan")
+            errors, warnings = validate_registry.validate_binary_inventory(root)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("orphan candidate: assets/unreferenced.bin" in warning for warning in warnings), warnings)
+            self.assertEqual(orphan.read_bytes(), b"orphan")
+
+    def test_hard_quota_boundary_is_enforced(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "assets").mkdir()
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            binary = root / "assets/over.bin"
+            binary.write_bytes(b"123")
+            record = {
+                "status": "active",
+                "repository_path": "assets/over.bin",
+                "size_bytes": 3,
+                "sha256": hashlib.sha256(b"123").hexdigest(),
+                "preview_path": None,
+            }
+            (root / "registry/records/2026/12/over.json").write_text(json.dumps(record), encoding="utf-8")
+            with patch.object(validate_registry, "HARD_QUOTA_BYTES", 2):
+                errors, _ = validate_registry.validate_binary_inventory(root)
+            self.assertTrue(any("exceeds hard quota" in error for error in errors), errors)
+
+    def test_symlinked_binary_root_entry_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            outside = Path(temporary) / "outside.bin"
+            root.mkdir()
+            (root / "assets").mkdir()
+            outside.write_bytes(b"outside")
+            (root / "assets/escape.bin").symlink_to(outside)
+            errors, _ = validate_registry.validate_binary_inventory(root)
+            self.assertTrue(any("symlink is not permitted" in error for error in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()
