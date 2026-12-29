@@ -31,7 +31,7 @@ The current read-only consistency report classifies, and never mutates, these co
 - Registry record exists, expected audit event is absent: audit gap; keep the registry authoritative and flag reconciliation.
 - Audit event exists, registry record is absent: orphaned evidence; investigate, do not recreate the record automatically.
 - Event and record disagree on project or operation identity: conflict; block automated mutation.
-- Multiple incompatible lifecycle events claim the same operation: conflict requiring explicit review.
+- Repeated indistinguishable event-type/outcome checkpoints for one operation: conflict requiring explicit review. Full lifecycle transition ordering and approval-proof validation remain a separate checkpoint.
 
 Remote binary presence, byte length and SHA-256 are checked separately by the binary-inventory validator. Full lifecycle transition semantics, including creator approval and proof of remote absence, remain a later evidence-contract checkpoint.
 
