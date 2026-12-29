@@ -101,7 +101,7 @@ Legend:
 ### Lifecycle and dependency consistency
 - [x] Lifecycle/dependency milestone recorded as merged in PR #18.
 - [ ] Revalidate Active, Trash, and Permanently Deleted transitions.
-- [ ] Complete full dependency-graph and lifecycle synchronisation checks; duplicate/self dependency references and primary/preview file integrity are already enforced.
+- [ ] Complete full lifecycle synchronisation and operation-bound dependency-blocker checks; duplicate/self dependency references, closed dependency classes, blocking-reference resolution, and blocking-cycle detection are implemented in the current dependency-validation phase.
 - [x] Verify preview-size and SHA-256 reconciliation against the actual preview binary.
 - [ ] Permanent deletion must require verified remote absence.
 - [ ] Preserve tombstones and never reuse issued Asset IDs.
@@ -110,8 +110,8 @@ Legend:
 
 - [x] L1–L8 decisions approved on 2026-12-29 under the user's explicit delegation to the assistant.
 - [x] Normative contract recorded in `docs/operations/lifecycle-evidence-contract.md`.
-- [ ] Implement approved project-specific schemas and read-only evidence validation.
-- [ ] Implement negative fixtures for lifecycle, dependency, approval, remote-proof, partial-outcome, concurrency, and bulk invariants.
+- [x] Enforce the approved dependency-kind catalogue, resolve blocking references, and reject blocking dependency cycles (PR pending).\n- [ ] Implement lifecycle operation/approval/remote-object evidence schemas and read-only validation.
+- [x] Add negative fixtures for unknown dependency kinds, unresolved blocking references, and blocking cycles (PR pending).\n- [ ] Add negative fixtures for transition, approval, remote-proof, partial-outcome, concurrency, and bulk invariants.
 - [ ] Complete pawn-storage engine implementation for trusted creator authentication, provider proof, CAS/idempotency, and recovery in its own repository after TS-assets contract validation.
 - [ ] Keep production initialisation and TaleSmith integration behind their separate explicit gates.
 
