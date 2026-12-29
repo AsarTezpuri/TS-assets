@@ -1,0 +1,45 @@
+name: Validate TS-assets repository layout
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "assets/**"
+      - "previews/**"
+      - "registry/**"
+      - "audit/**"
+      - "operations/**"
+      - "tools/test_path_layout.py"
+      - "tools/test_binary_inventory.py"
+      - "docs/repository-layout.md"
+      - ".github/workflows/layout-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "assets/**"
+      - "previews/**"
+      - "registry/**"
+      - "audit/**"
+      - "operations/**"
+      - "tools/test_path_layout.py"
+      - "tools/test_binary_inventory.py"
+      - "docs/repository-layout.md"
+      - ".github/workflows/layout-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-layout:
+    name: Validate canonical repository layout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run canonical path layout fixtures
+        run: python -m unittest tools/test_path_layout.py
+      - name: Run binary inventory integrity fixtures
+        run: python -m unittest tools/test_binary_inventory.py
