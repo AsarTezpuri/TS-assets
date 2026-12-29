@@ -111,7 +111,7 @@ Legend:
 - [x] L1–L8 decisions approved on 2026-12-29 under the user's explicit delegation to the assistant.
 - [x] Normative contract recorded in `docs/operations/lifecycle-evidence-contract.md`.
 - [x] Enforce the approved dependency-kind catalogue, resolve blocking references, and reject blocking dependency cycles (PR pending).\n- [ ] Implement lifecycle operation/approval/remote-object evidence schemas and read-only validation.
-- [x] Add negative fixtures for unknown dependency kinds, unresolved blocking references, and blocking cycles (PR pending).\n- [x] Add negative/positive fixtures for direct-delete prohibition, required creator approval, creator identity match, preview intentional absence, dependency blocking, and remote verification completeness (PR pending CI).\n- [ ] Add remaining concurrency/idempotency enforcement and complete bulk-manifest execution reconciliation.
+- [x] Add negative fixtures for unknown dependency kinds, unresolved blocking references, and blocking cycles (PR pending).\n- [x] Add negative/positive fixtures for direct-delete prohibition, required creator approval, creator identity match, preview intentional absence, dependency blocking, and remote verification completeness (PR #9 merged; registry and layout CI passed).\n- [ ] Add remaining concurrency/idempotency enforcement and complete bulk-manifest execution reconciliation.
 - [ ] Complete pawn-storage engine implementation for trusted creator authentication, provider proof, CAS/idempotency, and recovery in its own repository after TS-assets contract validation.
 - [ ] Keep production initialisation and TaleSmith integration behind their separate explicit gates.
 

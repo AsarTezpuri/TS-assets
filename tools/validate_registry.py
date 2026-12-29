@@ -658,14 +658,14 @@ def validate_lifecycle_consistency(
                 if not item.get("source_path") or item.get("destination_path") is not None:
                     errors.append(f"{prefix}: {role} deletion evidence requires source_path and null destination_path")
 
-        if transition == "active_to_trash":
+        if transition in transition_map:
             for dependent_id, dependent in records.items():
                 if dependent_id == asset_id or dependent.get("status") not in ("active", "trash"):
                     continue
                 if any(dep.get("kind") == "blocking" and dep.get("reference_id") == asset_id
                        for dep in dependent.get("dependencies", [])):
                     errors.append(
-                        f"{prefix}: blocked by {dependent.get('status')} dependent Asset ID {dependent_id}"
+                        f"{prefix}: {transition} blocked by {dependent.get('status')} dependent Asset ID {dependent_id}"
                     )
 
         if envelope.get("status") == "audit_committed" and not audits.get(operation_id):
