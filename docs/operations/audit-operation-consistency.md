@@ -37,7 +37,7 @@ Remote binary presence, byte length and SHA-256 are checked separately by the bi
 
 ## Report requirements
 
-When implemented, the read-only report should include the exact document paths, asset/operation/event IDs, classification and reason. It must avoid copying credentials or private payloads. Output ordering should be deterministic so CI results are reproducible.
+The read-only validator reports deterministic evidence-gap warnings and rejects identity conflicts, duplicate event IDs, and repeated indistinguishable checkpoints. Warnings identify the operation and the related registry record or event. It does not copy credentials or private payloads.
 
 ## Quota and deletion interaction
 
