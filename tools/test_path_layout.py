@@ -1,6 +1,9 @@
 """Canonical repository path layout checks."""
+import tempfile
 import unittest
 from pathlib import Path
+
+from tools import validate_registry
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,6 +25,24 @@ class PathLayoutTests(unittest.TestCase):
                 self.fail(f"symlink not allowed: {path}")
             if path.is_file():
                 self.assertTrue(path.resolve().is_relative_to(ROOT.resolve()), str(path))
+
+    def test_unsafe_repository_relative_paths_are_rejected(self):
+        invalid = ("", "/absolute/path", "../escape", "assets/../escape", "assets//file.bin",
+                   "C:/drive/file.bin", "assets\\\\file.bin", ".git/config")
+        for value in invalid:
+            with self.subTest(path=value):
+                self.assertFalse(validate_registry._safe_relative_path(value))
+
+    def test_parent_symlink_escape_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            outside = Path(temporary) / "outside"
+            (root / "assets").mkdir(parents=True)
+            outside.mkdir()
+            (outside / "payload.bin").write_bytes(b"outside")
+            (root / "assets/linked").symlink_to(outside, target_is_directory=True)
+            resolved = validate_registry._resolve_managed_path(root, "assets/linked/payload.bin")
+            self.assertIsNone(resolved)
 
 
 if __name__ == "__main__":
