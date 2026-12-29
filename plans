@@ -207,7 +207,7 @@ This section records the current review findings. “Correction needed” means 
 
 - [x] `tools/test_asset_allocation.py` — relevant; retain and strengthen.
   - [x] Test durable allocation high-water marks and permit gaps above the highest registered serial.
-  - [ ] Add remaining allocation-state negative fixtures; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility.
+  - [x] Add allocation-state negative fixtures for duplicate scopes, timezone/chronology errors, missing registration, project-identity mismatch, missing scope coverage, and invalid state instances; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility.
 
 - [x] `tools/test_path_layout.py` — relevant; retain and strengthen.
   - [x] Cover unsafe paths and parent-symlink escape; canonical date-sharded record paths are exercised in registry-validator fixtures.
