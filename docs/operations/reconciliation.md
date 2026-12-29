@@ -61,8 +61,8 @@ This document creates no project registration, counters, reservations, registry 
 The repository validation workflow checks every present asset, audit event
 and operation envelope against the published Draft 2020-12 schemas. It also
 checks project identity, canonical Asset ID fields, the registered IANA
-timezone, upload-date consistency, duplicate IDs, path safety and lifecycle
-evidence consistency.
+timezone, upload-date consistency, duplicate IDs, path safety, binary integrity,
+and document-layer operation/audit evidence gaps and identity conflicts.
 
 For Active and Trash records, the validator verifies that each primary binary
 exists as a regular file and matches the recorded byte length and SHA-256.
@@ -109,6 +109,12 @@ operation ID as the filename under `operations/envelopes/`.
 A misplaced document is an integrity failure, not a cue for automatic file
 movement. The creator/host must verify the authoritative metadata and remote
 bytes, then perform any approved relocation as a separately tracked operation.
+
+Audit gaps and orphaned audit events are classified as reconciliation warnings;
+project/operation identity conflicts and duplicate indistinguishable audit
+checkpoints are validation errors. The validator does not infer or recreate
+missing evidence. Full lifecycle transition and creator-approval proof remains
+a separate checkpoint.
 
 
 ## Project registration reconciliation
