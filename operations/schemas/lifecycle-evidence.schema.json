@@ -370,7 +370,8 @@
         "manifest_digest",
         "target_count",
         "target_asset_id",
-        "target_expected_revision"
+        "target_expected_revision",
+        "transition"
       ],
       "properties": {
         "manifest_id": {
@@ -405,4 +406,4 @@
       }
     }
   }
-}
+}\n
