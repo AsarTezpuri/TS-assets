@@ -134,7 +134,7 @@ Legend:
 ### Remaining validation and delivery gates
 - [x] Complete TS-assets read-only lifecycle evidence validation for dependency rules, allowed transitions, creator approval binding, original/preview synchronisation, remote-proof classification, and frozen manifest binding.
 - [x] Complete whole-manifest operation-set and aggregate-outcome reconciliation with per-asset operation binding and success/partial/failure aggregation (PR #13 merged; registry and layout CI passed).
-- [ ] Complete comprehensive repository-integrity validation across all relevant directories and document types.
+- [x] Complete repository-root, managed metadata-tree, schema, registry/state/evidence, lifecycle/bulk, binary, path, allocation, and CI integrity checks (PR #15 merged; registry CI passed).
 - [x] Implement durable allocation reconciliation and high-water-mark checks; broaden fixtures for additional allocation edge cases.
 - [x] Implement canonical record/asset/preview/evidence path checks and project-timezone upload-date checks; broaden boundary-date fixtures.
 - [x] Implement project-registration identity, required-path, timezone, chronology, catalogue, and quota invariants; production registration remains uninitialised.
