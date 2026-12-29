@@ -5,17 +5,72 @@
   "description": "Canonical schema-version-1 operation checkpoint document persisted by pawn-storage; this is evidence metadata, not a cross-document transaction.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version","operation_id","project_id","operation_type","actor_id","created_at","updated_at","status","revision","evidence_references"],
+  "required": [
+    "schema_version",
+    "operation_id",
+    "project_id",
+    "operation_type",
+    "actor_id",
+    "created_at",
+    "updated_at",
+    "status",
+    "revision",
+    "evidence_references"
+  ],
   "properties": {
-    "schema_version": {"const":1},
-    "operation_id": {"type":"string","minLength":8,"maxLength":128,"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$"},
-    "project_id": {"type":"string","minLength":2,"maxLength":63,"pattern":"^[a-z0-9][a-z0-9._-]{1,62}$"},
-    "operation_type": {"type":"string","minLength":1},
-    "actor_id": {"type":"string","minLength":1},
-    "created_at": {"type":"string","format":"date-time"},
-    "updated_at": {"type":"string","format":"date-time"},
-    "status": {"type":"string","enum":["prepared","remote_started","remote_verified","registry_committed","audit_committed","reconciliation_required"]},
-    "revision": {"type":"integer","minimum":1},
-    "evidence_references": {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}}
+    "schema_version": {
+      "const": 1
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$"
+    },
+    "operation_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "prepared",
+        "remote_started",
+        "remote_verified",
+        "registry_committed",
+        "audit_committed",
+        "reconciliation_required"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "evidence_references": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
   }
 }
