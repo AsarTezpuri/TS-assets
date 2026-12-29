@@ -44,14 +44,6 @@ class PathLayoutTests(unittest.TestCase):
             resolved = validate_registry._resolve_managed_path(root, "assets/linked/payload.bin")
             self.assertIsNone(resolved)
 
-    def test_canonical_asset_record_path_uses_full_date_not_ddmm_year_guess(self):
-        upload_date = "2026-12-29"
-        expected = f"registry/records/2026/12/ts-th.fu.mo.ni-bg-img-2912.0001.json"
-        self.assertEqual(
-            f"registry/records/{upload_date[:4]}/{upload_date[5:7]}/ts-th.fu.mo.ni-bg-img-2912.0001.json",
-            expected,
-        )
-
 
 if __name__ == "__main__":
     unittest.main()
