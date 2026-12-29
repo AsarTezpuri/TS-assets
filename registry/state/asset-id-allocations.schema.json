@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://github.com/codistic-pawn/TS-assets/blob/main/registry/state/asset-id-allocations.schema.json",
+  "title":"Asset ID Allocation State",
+  "description":"Canonical durable high-water marks for Asset ID serial allocation. This is project state; pawn-storage owns the generic allocation algorithm and guarded persistence workflow.",
+  "type":"object","additionalProperties":false,
+  "required":["schema_version","project_id","revision","created_at","updated_at","allocations"],
+  "properties":{
+    "schema_version":{"const":1},"project_id":{"type":"string","minLength":1},
+    "revision":{"type":"integer","minimum":1},"created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"},
+    "allocations":{"type":"array","items":{"$ref":"#/$defs/allocation"}}
+  },
+  "$defs":{
+    "scope":{"type":"object","additionalProperties":false,"required":["kind","story_code"],"properties":{"kind":{"type":"string","enum":["story","shared"]},"story_code":{"type":"string","pattern":"^(?:sh|[a-z]{2}(?:\\.[a-z]{2})*)$"}}},
+    "allocation":{"type":"object","additionalProperties":false,"required":["scope","purpose_code","file_type_code","upload_date_local","last_issued_serial","last_issued_at","last_operation_id","created_at","updated_at","revision"],"properties":{
+      "scope":{"$ref":"#/$defs/scope"},"purpose_code":{"type":"string","pattern":"^[a-z]{2}$"},"file_type_code":{"type":"string","pattern":"^[a-z]{3}$"},
+      "upload_date_local":{"type":"string","format":"date"},"last_issued_serial":{"type":"integer","minimum":1},"last_issued_at":{"type":"string","format":"date-time"},
+      "last_operation_id":{"type":"string","minLength":1},"created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1}
+    }}
+  }
+}
