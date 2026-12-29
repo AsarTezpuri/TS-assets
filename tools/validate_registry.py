@@ -384,6 +384,15 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
         (root / "audit/schemas/audit-event.schema.json", root / "audit", "audit"),
         (root / "operations/schemas/operation-envelope.schema.json", root / "operations/envelopes", "operation"),
     )
+    lifecycle_schema_path = root / "operations/schemas/lifecycle-evidence.schema.json"
+    if not lifecycle_schema_path.is_file():
+        errors.append(f"required lifecycle evidence schema is missing: {rel(lifecycle_schema_path, root)}")
+    lifecycle_validator = None
+    if lifecycle_schema_path.is_file():
+        try:
+            lifecycle_validator = _validator(lifecycle_schema_path, root)
+        except Exception as exc:
+            errors.append(f"cannot load lifecycle evidence schema: {exc}")
     audits: dict[str, list[dict]] = {}
     operations: dict[str, dict] = {}
     seen_event_ids: dict[str, str] = {}
@@ -417,6 +426,11 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
                     expected = folder / f"{doc.get('operation_id')}.json"
                     if path != expected:
                         errors.append(f"{rel(path, root)}: operation envelope filename must match operation_id")
+                    if "lifecycle_evidence" in doc and lifecycle_validator is not None:
+                        try:
+                            lifecycle_validator.validate(doc["lifecycle_evidence"])
+                        except Exception as exc:
+                            errors.append(f"{rel(path, root)}: invalid lifecycle_evidence: {exc}")
                     key = doc["operation_id"]
                     if key in operations:
                         errors.append(f"{rel(path, root)}: duplicate operation_id {key}")
@@ -424,6 +438,155 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
             except Exception as exc:
                 errors.append(f"{rel(path, root)}: {exc}")
     return errors, audits, operations
+
+
+
+def validate_lifecycle_consistency(
+    root: Path = ROOT, registration: dict | None = None,
+    audits: dict[str, list[dict]] | None = None, operations: dict[str, dict] | None = None,
+) -> list[str]:
+    """Cross-check lifecycle operation evidence against authoritative registry state."""
+    errors: list[str] = []
+    audits, operations = audits or {}, operations or {}
+    records: dict[str, dict] = {}
+    record_paths: dict[str, Path] = {}
+    for path in _json_files(root / "registry/records"):
+        try:
+            record = load_json(path, root)
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        if isinstance(record, dict) and isinstance(record.get("asset_id"), str):
+            records[record["asset_id"]] = record
+            record_paths[record["asset_id"]] = path
+
+    for operation_id, envelope in operations.items():
+        evidence = envelope.get("lifecycle_evidence")
+        if evidence is None:
+            continue
+        asset_id = evidence.get("asset_id")
+        prefix = f"lifecycle operation {operation_id}"
+        if evidence.get("operation_id") != operation_id:
+            errors.append(f"{prefix}: lifecycle evidence operation_id does not match envelope")
+        if evidence.get("project_id") != envelope.get("project_id"):
+            errors.append(f"{prefix}: lifecycle evidence project_id does not match envelope")
+        if registration and evidence.get("project_id") != registration.get("project_id"):
+            errors.append(f"{prefix}: lifecycle evidence project_id conflicts with registration")
+        record = records.get(asset_id)
+        if record is None:
+            errors.append(f"{prefix}: target Asset ID {asset_id!r} has no registry record")
+            continue
+        if record.get("project_id") != evidence.get("project_id"):
+            errors.append(f"{prefix}: lifecycle evidence project_id conflicts with target record")
+
+        transition_map = {
+            "active_to_trash": ("active", "trash"),
+            "trash_to_active": ("trash", "active"),
+            "trash_to_permanently_deleted": ("trash", "permanently_deleted"),
+        }
+        transition = evidence.get("transition")
+        expected_pair = transition_map.get(transition)
+        actual_pair = (evidence.get("from_status"), evidence.get("to_status"))
+        if expected_pair and actual_pair != expected_pair:
+            errors.append(f"{prefix}: transition status pair does not match approved transition")
+        if transition == "active_to_permanently_deleted":
+            errors.append(f"{prefix}: direct Active to Permanently Deleted transition is prohibited")
+
+        expected_revision = evidence.get("expected_asset_revision")
+        committed = envelope.get("status") in ("registry_committed", "audit_committed")
+        expected_status = evidence.get("to_status") if committed else evidence.get("from_status")
+        expected_record_revision = expected_revision + 1 if committed and isinstance(expected_revision, int) else expected_revision
+        if record.get("status") != expected_status:
+            errors.append(f"{prefix}: registry status does not match operation checkpoint")
+        if record.get("revision") != expected_record_revision:
+            errors.append(f"{prefix}: registry revision does not match expected lifecycle revision")
+        if committed and record.get("operation_id") != operation_id:
+            errors.append(f"{prefix}: committed registry record operation_id does not match envelope")
+
+        approval = evidence.get("approval")
+        if transition == "trash_to_permanently_deleted":
+            if not isinstance(approval, dict):
+                errors.append(f"{prefix}: permanent deletion requires creator approval evidence")
+            else:
+                for key, expected in (
+                    ("project_id", evidence.get("project_id")),
+                    ("asset_id", asset_id),
+                    ("operation_id", operation_id),
+                    ("transition", transition),
+                ):
+                    if approval.get(key) != expected:
+                        errors.append(f"{prefix}: creator approval {key} does not match lifecycle operation")
+                if approval.get("decision") != "approved":
+                    if envelope.get("status") != "prepared":
+                        errors.append(f"{prefix}: rejected/unapproved deletion cannot advance beyond prepared")
+                else:
+                    creator = registration.get("creator_identity") if registration else None
+                    if not isinstance(creator, dict):
+                        errors.append(f"{prefix}: project registration lacks trusted creator_identity")
+                    elif approval.get("approver_identity") != creator:
+                        errors.append(f"{prefix}: permanent deletion approver is not the registered creator")
+        elif approval is not None:
+            errors.append(f"{prefix}: creator approval is not permitted for this transition")
+
+        objects = evidence.get("objects", [])
+        by_role: dict[str, dict] = {}
+        for item in objects:
+            role = item.get("role")
+            if role in by_role:
+                errors.append(f"{prefix}: duplicate {role} object evidence")
+            by_role[role] = item
+        if set(by_role) != {"original", "preview"}:
+            errors.append(f"{prefix}: exactly one original and one preview evidence entry are required")
+
+        preview_expected_absent = record.get("preview_path") is None
+        preview = by_role.get("preview")
+        if preview:
+            if preview_expected_absent and preview.get("result") != "intentionally_absent":
+                errors.append(f"{prefix}: absent preview must be explicitly recorded as intentionally_absent")
+            if not preview_expected_absent and preview.get("result") == "intentionally_absent":
+                errors.append(f"{prefix}: stored preview cannot be recorded as intentionally_absent")
+
+        expected_result = "absent_verified" if transition == "trash_to_permanently_deleted" else "present_verified"
+        if envelope.get("status") in ("remote_verified", "registry_committed", "audit_committed"):
+            for role, item in by_role.items():
+                required_result = "intentionally_absent" if role == "preview" and preview_expected_absent else expected_result
+                if item.get("result") != required_result:
+                    errors.append(f"{prefix}: {role} object is not verified for the requested transition")
+        for role, item in by_role.items():
+            result = item.get("result")
+            if result == "intentionally_absent":
+                if role != "preview" or any(item.get(k) is not None for k in ("provider_id", "object_path", "source_path", "destination_path", "byte_length", "sha256")):
+                    errors.append(f"{prefix}: intentionally absent preview must not claim a remote object")
+                if item.get("verification_method") != "not_applicable":
+                    errors.append(f"{prefix}: intentionally absent preview must use not_applicable verification")
+                continue
+            if result in ("present_verified", "absent_verified"):
+                for key in ("provider_id", "object_path", "verification_method", "provider_response_reference"):
+                    if not item.get(key):
+                        errors.append(f"{prefix}: {role} {result} evidence is missing {key}")
+            if result == "present_verified":
+                if not isinstance(item.get("byte_length"), int) or not item.get("sha256"):
+                    errors.append(f"{prefix}: verified present {role} must include byte_length and sha256")
+            if transition in ("active_to_trash", "trash_to_active"):
+                if not item.get("source_path") or not item.get("destination_path"):
+                    errors.append(f"{prefix}: {role} move/restore evidence requires source_path and destination_path")
+            elif transition == "trash_to_permanently_deleted":
+                if not item.get("source_path") or item.get("destination_path") is not None:
+                    errors.append(f"{prefix}: {role} deletion evidence requires source_path and null destination_path")
+
+        if transition == "active_to_trash":
+            for dependent_id, dependent in records.items():
+                if dependent_id == asset_id or dependent.get("status") not in ("active", "trash"):
+                    continue
+                if any(dep.get("kind") == "blocking" and dep.get("reference_id") == asset_id
+                       for dep in dependent.get("dependencies", [])):
+                    errors.append(
+                        f"{prefix}: blocked by {dependent.get('status')} dependent Asset ID {dependent_id}"
+                    )
+
+        if envelope.get("status") == "audit_committed" and not audits.get(operation_id):
+            errors.append(f"{prefix}: audit_committed operation has no audit event")
+    return errors
 
 
 def validate_binary_inventory(root: Path = ROOT) -> tuple[list[str], list[str]]:
@@ -626,6 +789,7 @@ def main() -> int:
     errors += evidence_errors
     consistency_errors, consistency_warnings = validate_cross_document_consistency(ROOT, registration, audits, operations)
     errors += consistency_errors
+    errors += validate_lifecycle_consistency(ROOT, registration, audits, operations)
     binary_errors, warnings = validate_binary_inventory()
     warnings += consistency_warnings
     errors += binary_errors
