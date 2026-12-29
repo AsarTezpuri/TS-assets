@@ -116,6 +116,25 @@
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "creator_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issuer",
+        "subject"
+      ],
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "Trusted authenticated creator identity; required when validating permanent-deletion approval evidence."
     }
   },
   "$defs": {
