@@ -334,7 +334,7 @@ class RegistryValidationTests(unittest.TestCase):
             shutil.copyfile(ROOT / "registry/schemas/asset-record.schema.json",
                             schema_dir / "asset-record.schema.json")
             record = record_for(root)
-            record["dependencies"] = [{"kind": "blocking", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"}]
+            record["dependencies"] = [{"kind": "unknown-kind", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"}]
             (records_dir / f"{ASSET_ID}.json").write_text(json.dumps(record), encoding="utf-8")
             errors = validate_registry.validate_records(root)
             self.assertTrue(any("kind" in error for error in errors), errors)
@@ -378,7 +378,7 @@ class RegistryValidationTests(unittest.TestCase):
             record = record_for(root)
             record["dependencies"] = [
                 {"kind": "blocking", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
-                {"kind": "asset", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
+                {"kind": "blocking", "reference_id": "ts-th.fu.mo.ni-bg-img-2912.0002"},
                 {"kind": "blocking", "reference_id": ASSET_ID},
             ]
             (records_dir / f"{ASSET_ID}.json").write_text(json.dumps(record), encoding="utf-8")
