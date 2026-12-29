@@ -9,7 +9,7 @@ See [docs/repository-layout.md](docs/repository-layout.md) for the directory str
 ## Ownership boundary
 
 - This repository contains TaleSmith-specific assets and project data.
-- The reusable storage engine and its implementation live in [pawn-storage](https://github.com/codistic-pawn/pawn-storage).
+- The reusable storage engine and its implementation live in [pawn-storage](https://github.com/AsarTezpuri/pawn-storage).
 - No production assets, project configuration, or registry records have been initialized yet.
 
 ## Operational validation
