@@ -33,7 +33,7 @@ The current read-only consistency report classifies, and never mutates, these co
 - Event and record disagree on project or operation identity: conflict; block automated mutation.
 - Repeated indistinguishable event-type/outcome checkpoints for one operation: conflict requiring explicit review. Lifecycle operation evidence is additionally checked against the approved transition, expected revision, creator approval, original/preview state, and remote verification checkpoints.
 
-Remote binary presence, byte length and SHA-256 are checked separately by the binary-inventory validator. Lifecycle evidence structure and cross-document consistency are validated in TS-assets; provider authentication and the truth of remote-absence claims remain pawn-storage adapter responsibilities.
+Remote binary presence, byte length and SHA-256 are checked separately by the binary-inventory validator. Lifecycle evidence structure and cross-document consistency—including the immutable operation reason, approval identity, expected revision, original/preview synchronisation, and frozen bulk-result outcomes—are validated in TS-assets. Provider authentication and the truth of remote-absence claims remain pawn-storage adapter responsibilities.
 
 ## Report requirements
 
