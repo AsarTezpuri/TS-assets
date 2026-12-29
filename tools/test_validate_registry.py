@@ -194,6 +194,116 @@ class RegistryValidationTests(unittest.TestCase):
             )
             self.assertTrue(any("repeated indistinguishable audit checkpoint" in error for error in errors), errors)
 
+    def test_registration_identity_timezone_paths_and_quota_are_enforced(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state = root / "registry/state"
+            state.mkdir(parents=True)
+            required = (
+                "assets", "previews", "registry/records", "registry/indexes",
+                "registry/state", "audit", "operations/envelopes",
+            )
+            for relative in required:
+                (root / relative).mkdir(parents=True, exist_ok=True)
+            registration = {
+                "schema_version": 1,
+                "project_id": "talesmith",
+                "project_code": "ts",
+                "repository_owner": "wrong-owner",
+                "repository_name": "TS-assets",
+                "default_branch": "main",
+                "required_paths": list(required),
+                "quota_policy": {
+                    "hard_limit_bytes": 800000000,
+                    "warning_thresholds_bytes": [700000000, 750000000],
+                },
+                "timezone": "Not/A-Timezone",
+                "allowed_purpose_codes": ["bg"],
+                "allowed_file_type_codes": ["img"],
+                "status": "active",
+                "created_at": "2026-12-29T10:00:00+05:30",
+                "updated_at": "2026-12-29T10:00:00+05:30",
+            }
+            (state / "project-registration.json").write_text(json.dumps(registration), encoding="utf-8")
+            errors, _ = validate_registry.validate_registration_invariants(root)
+            self.assertTrue(any("repository_owner" in error for error in errors), errors)
+            self.assertTrue(any("IANA timezone" in error for error in errors), errors)
+
+    def test_multiple_audit_events_per_operation_are_valid_and_event_ids_unique(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            audit_schema = root / "audit/schemas"
+            operation_schema = root / "operations/schemas"
+            audit_dir = root / "audit/2026/12"
+            envelope_dir = root / "operations/envelopes"
+            for folder in (audit_schema, operation_schema, audit_dir, envelope_dir):
+                folder.mkdir(parents=True)
+            shutil.copyfile(ROOT / "audit/schemas/audit-event.schema.json",
+                            audit_schema / "audit-event.schema.json")
+            shutil.copyfile(ROOT / "operations/schemas/operation-envelope.schema.json",
+                            operation_schema / "operation-envelope.schema.json")
+            base_event = {
+                "schema_version": 1,
+                "project_id": "talesmith",
+                "occurred_at": "2026-12-29T10:00:00+05:30",
+                "actor_id": "host-actor",
+                "operation_id": "op-00000001",
+                "outcome": "success",
+                "summary": "verified checkpoint",
+                "evidence_references": [],
+            }
+            for event_id, event_type in (("event-0001", "upload_started"), ("event-0002", "upload_verified")):
+                event = dict(base_event, event_id=event_id, event_type=event_type)
+                (audit_dir / f"{event_id}.json").write_text(json.dumps(event), encoding="utf-8")
+            envelope = {
+                "schema_version": 1,
+                "operation_id": "op-00000001",
+                "project_id": "talesmith",
+                "operation_type": "upload",
+                "actor_id": "host-actor",
+                "created_at": "2026-12-29T10:00:00+05:30",
+                "updated_at": "2026-12-29T10:00:00+05:30",
+                "status": "audit_committed",
+                "revision": 1,
+                "evidence_references": [],
+            }
+            (envelope_dir / "op-00000001.json").write_text(json.dumps(envelope), encoding="utf-8")
+            errors, audits, operations = validate_registry.validate_evidence_documents(root)
+            self.assertEqual(errors, [])
+            self.assertEqual(len(audits["op-00000001"]), 2)
+            self.assertIn("op-00000001", operations)
+
+    def test_duplicate_event_id_across_audit_shards_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "audit/schemas").mkdir(parents=True)
+            for year, month, event_time in (
+                ("2026", "12", "2026-12-29T10:00:00+05:30"),
+                ("2027", "01", "2027-01-01T10:00:00+05:30"),
+            ):
+                folder = root / "audit" / year / month
+                folder.mkdir(parents=True)
+                event = {
+                    "schema_version": 1,
+                    "event_id": "event-0001",
+                    "project_id": "talesmith",
+                    "event_type": "checkpoint",
+                    "occurred_at": event_time,
+                    "actor_id": "host-actor",
+                    "operation_id": "op-00000001",
+                    "outcome": "success",
+                    "summary": "checkpoint recorded",
+                    "evidence_references": [],
+                }
+                (folder / "event-0001.json").write_text(json.dumps(event), encoding="utf-8")
+            shutil.copyfile(ROOT / "audit/schemas/audit-event.schema.json",
+                            root / "audit/schemas/audit-event.schema.json")
+            (root / "operations/schemas").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/operation-envelope.schema.json",
+                            root / "operations/schemas/operation-envelope.schema.json")
+            errors, _, _ = validate_registry.validate_evidence_documents(root)
+            self.assertTrue(any("duplicate event_id" in error for error in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()
