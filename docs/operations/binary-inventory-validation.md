@@ -6,7 +6,7 @@
 
 The registry validator currently verifies JSON schemas, identifiers, lifecycle relationships, safe repository-relative paths, quota arithmetic and audit/operation consistency. Those checks do not prove that a referenced binary exists or that its bytes match the metadata.
 
-The validator implements this read-only integrity layer. It does not initialize production records or repair the repository.
+The validator implements this read-only integrity layer for every present record. It does not initialize production records or repair the repository.
 
 ## Authoritative checks
 
@@ -17,7 +17,7 @@ For every Active or Trash asset record:
 3. Reject symlinks and any resolved path that escapes the repository root.
 4. Measure the actual byte length and require exact equality with `size_bytes`.
 5. Calculate SHA-256 from the actual file bytes and require exact equality with the record's `sha256`.
-6. If `preview_path` is present, apply the same safe-path and regular-file checks and require exact equality with `preview_size_bytes`.
+6. If `preview_path` is present, apply the same safe-path and regular-file checks and require exact equality with `preview_size_bytes` and `preview_sha256`.
 7. Keep primary and preview bytes in logical quota accounting exactly once per record.
 
 The validator must use binary reads and integer byte counts. It must not infer size from filenames, MIME type, Git metadata or text decoding.

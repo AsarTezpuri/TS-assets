@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/codistic-pawn/TS-assets/blob/main/registry/state/asset-id-allocations.schema.json",
+  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/registry/state/asset-id-allocations.schema.json",
   "title": "Asset ID Allocation State",
   "description": "Canonical durable high-water marks for Asset ID serial allocation. This is project state; pawn-storage owns the generic allocation algorithm and guarded persistence workflow.",
   "type": "object",
@@ -14,7 +14,9 @@
     "allocations"
   ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": {
+      "const": 1
+    },
     "project_id": {
       "type": "string",
       "minLength": 1
@@ -33,18 +35,26 @@
     },
     "allocations": {
       "type": "array",
-      "items": { "$ref": "#/$defs/allocation" }
+      "items": {
+        "$ref": "#/$defs/allocation"
+      }
     }
   },
   "$defs": {
     "scope": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "story_code"],
+      "required": [
+        "kind",
+        "story_code"
+      ],
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["story", "shared"]
+          "enum": [
+            "story",
+            "shared"
+          ]
         },
         "story_code": {
           "type": "string",
@@ -68,7 +78,9 @@
         "revision"
       ],
       "properties": {
-        "scope": { "$ref": "#/$defs/scope" },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
         "purpose_code": {
           "type": "string",
           "pattern": "^[a-z]{2}$"

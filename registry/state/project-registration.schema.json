@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/codistic-pawn/TS-assets/blob/main/registry/state/project-registration.schema.json",
+  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/registry/state/project-registration.schema.json",
   "title": "Project Registration",
   "description": "Canonical persisted project registration document. The TS-assets read-only validator checks project-specific identity, catalogue, timezone and repository-layout invariants; pawn-storage owns runtime mutation and guarded operations.",
   "type": "object",
