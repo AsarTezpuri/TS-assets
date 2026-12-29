@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/codistic-pawn/TS-assets/blob/main/registry/schemas/asset-record.schema.json",
+  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/registry/schemas/asset-record.schema.json",
   "title": "Asset Record",
   "description": "Canonical schema-version-1 asset registry record. Runtime validation and operations remain in pawn-storage.",
   "type": "object",
@@ -30,7 +30,8 @@
     "created_at",
     "updated_at",
     "revision",
-    "preview_size_bytes"
+    "preview_size_bytes",
+    "preview_sha256"
   ],
   "properties": {
     "schema_version": {
@@ -200,6 +201,13 @@
         "null"
       ],
       "minimum": 0
+    },
+    "preview_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-fA-F]{64}$"
     }
   },
   "allOf": [
@@ -238,6 +246,45 @@
           "preview_size_bytes": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "preview_path": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "preview_path"
+        ]
+      },
+      "then": {
+        "properties": {
+          "preview_sha256": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "preview_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_path"
+        ]
+      },
+      "then": {
+        "properties": {
+          "preview_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$"
           }
         }
       }
