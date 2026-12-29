@@ -182,7 +182,7 @@ This section records the current review findings. “Correction needed” means 
 - [x] `registry/state/project-registration.schema.json`
 - [x] `registry/state/asset-id-allocations.schema.json`
 - [x] `audit/schemas/audit-event.schema.json`
-- [x] `operations/schemas/operation-envelope.schema.json`\n- [x] `operations/schemas/lifecycle-evidence.schema.json`
+- [x] `operations/schemas/operation-envelope.schema.json`\n- [x] `operations/schemas/lifecycle-evidence.schema.json`\n- [x] `operations/schemas/bulk-manifest.schema.json`
 
 - [x] Validate every schema document, including registry, state, audit, and operation schemas.
 - [x] Validate every present state, record, event, and envelope instance; production instances remain uninitialised.
