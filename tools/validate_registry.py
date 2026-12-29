@@ -210,6 +210,64 @@ def validate_records(root: Path = ROOT, timezone_name: str | None = None, projec
                     claimed_paths[value] = rel(path, root)
         except Exception as exc:
             errors.append(f"{rel(path, root)}: {exc}")
+    errors.extend(validate_dependency_graph(records))
+    return errors
+
+
+def validate_dependency_graph(records: list[tuple[Path, dict]]) -> list[str]:
+    """Validate closed dependency classes, blocking references, and blocking cycles."""
+    errors: list[str] = []
+    by_id = {
+        record.get("asset_id"): (path, record)
+        for path, record in records
+        if isinstance(record, dict) and isinstance(record.get("asset_id"), str)
+    }
+    graph: dict[str, list[str]] = {asset_id: [] for asset_id in by_id}
+
+    for asset_id, (path, record) in by_id.items():
+        for dependency in record.get("dependencies", []):
+            kind = dependency.get("kind")
+            reference_id = dependency.get("reference_id")
+            if kind not in ("blocking", "informational", "external"):
+                errors.append(f"{rel(path)}: unknown dependency kind {kind!r}")
+                continue
+            if kind == "blocking":
+                if reference_id not in by_id:
+                    errors.append(
+                        f"{rel(path)}: unresolved blocking dependency {reference_id!r} "
+                        f"for Asset ID {asset_id}"
+                    )
+                else:
+                    graph[asset_id].append(reference_id)
+
+    # A three-colour DFS reports each directed cycle once and keeps output deterministic.
+    state: dict[str, int] = {}
+    stack: list[str] = []
+    reported: set[tuple[str, ...]] = set()
+
+    def visit(node: str) -> None:
+        state[node] = 1
+        stack.append(node)
+        for target in sorted(graph.get(node, [])):
+            target_state = state.get(target, 0)
+            if target_state == 0:
+                visit(target)
+            elif target_state == 1:
+                start = stack.index(target)
+                cycle = tuple(stack[start:] + [target])
+                canonical = min(
+                    tuple(cycle[i:-1] + cycle[:i] + (cycle[i],))
+                    for i in range(len(cycle) - 1)
+                )
+                if canonical not in reported:
+                    reported.add(canonical)
+                    errors.append("blocking dependency cycle detected: " + " -> ".join(cycle))
+        stack.pop()
+        state[node] = 2
+
+    for asset_id in sorted(graph):
+        if state.get(asset_id, 0) == 0:
+            visit(asset_id)
     return errors
 
 
