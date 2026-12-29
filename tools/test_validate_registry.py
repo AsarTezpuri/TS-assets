@@ -617,6 +617,44 @@ class RegistryValidationTests(unittest.TestCase):
             )
             self.assertTrue(any("bulk manifest binding revision does not match" in error for error in errors), errors)
 
+
+    def test_trash_dependent_blocks_permanent_deletion(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/lifecycle-evidence.schema.json",
+                            root / "operations/schemas/lifecycle-evidence.schema.json")
+            target = record_for(root)
+            target["status"] = "trash"
+            dependent = record_for(root)
+            dependent["asset_id"] = "ts-th.fu.mo.ni-bg-img-2912.0002"
+            dependent["stored_filename"] = dependent["asset_id"] + ".png"
+            dependent["repository_path"] = f"assets/2026/12/29/{dependent['asset_id']}.png"
+            dependent["status"] = "trash"
+            dependent["dependencies"] = [{"kind": "blocking", "reference_id": target["asset_id"]}]
+            for item in (target, dependent):
+                (root / "registry/records/2026/12" / f"{item['asset_id']}.json").write_text(
+                    json.dumps(item), encoding="utf-8"
+                )
+            envelope = lifecycle_envelope(target, transition="trash_to_permanently_deleted")
+            envelope["lifecycle_evidence"]["approval"] = {
+                "approval_id": "approval-0001", "project_id": "talesmith",
+                "asset_id": target["asset_id"], "operation_id": envelope["operation_id"],
+                "transition": "trash_to_permanently_deleted",
+                "approver_identity": {"issuer": "https://identity.example", "subject": "creator-1"},
+                "decision": "approved", "approved_at": "2026-12-29T10:00:00+05:30",
+                "scope": "exact_asset_operation", "integrity_reference": "sha256:approval-proof",
+            }
+            registration = {
+                "project_id": "talesmith",
+                "creator_identity": {"issuer": "https://identity.example", "subject": "creator-1"},
+            }
+            errors = validate_registry.validate_lifecycle_consistency(
+                root, registration, {}, {envelope["operation_id"]: envelope}
+            )
+            self.assertTrue(any("trash_to_permanently_deleted blocked by trash dependent" in error for error in errors), errors)
+
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
