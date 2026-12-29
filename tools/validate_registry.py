@@ -267,6 +267,8 @@ def validate_registration_invariants(root: Path = ROOT) -> tuple[list[str], dict
         data = load_json(path, root)
     except ValueError as exc:
         return [str(exc)], None
+    if not isinstance(data, dict):
+        return [f"{rel(path, root)}: project registration must be an object"], None
     expected = {
         "project_id": "talesmith", "project_code": "ts",
         "repository_owner": "AsarTezpuri", "repository_name": "TS-assets",
@@ -416,6 +418,8 @@ def validate_cross_document_consistency(
             record = load_json(path, records_root)
         except ValueError:
             continue
+        if not isinstance(record, dict):
+            continue
         operation_id = record.get("operation_id")
         envelope = operations.get(operation_id)
         audit = audits.get(operation_id)
@@ -431,6 +435,8 @@ def validate_cross_document_consistency(
             try:
                 record = load_json(path, records_root)
             except ValueError:
+                continue
+            if not isinstance(record, dict):
                 continue
             if record.get("project_id") != registration.get("project_id"):
                 errors.append(f"{rel(path, records_root)}: project_id conflicts with project registration")
@@ -459,6 +465,8 @@ def validate_allocation_reconciliation(root: Path = ROOT, registration: dict | N
         state = load_json(allocation_path, root)
     except ValueError as exc:
         return [str(exc)]
+    if not isinstance(state, dict):
+        return [f"{rel(allocation_path, root)}: allocation state must be an object"]
     if registration is None:
         errors.append("allocation state exists without project registration")
     elif state.get("project_id") != registration.get("project_id"):
