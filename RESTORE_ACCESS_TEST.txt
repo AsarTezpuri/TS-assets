@@ -1,0 +1,3 @@
+TS-assets GitHub write-access test
+Created on 2026-12-29.
+This file is temporary and can be deleted after the ZIP restore workflow is validated.
