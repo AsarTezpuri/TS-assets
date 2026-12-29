@@ -2,7 +2,7 @@
 
 **Repository:** `AsarTezpuri/TS-assets`  
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
-**Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.
+**Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.\n\n**Latest implementation update (2026-12-29):** PR #1 merged as commit `451263bfffa9193b53b02c9d2ae1338b861688ffe8651d4e702067f004578de8`. The registry and layout workflows passed on the final PR revision. This batch corrected repository identity references and strengthened schema, record, evidence, binary, path, and allocation validation. Lifecycle/dependency enforcement and several dedicated negative fixtures remain open.
 
 ---
 
@@ -71,29 +71,29 @@ Legend:
 ### Foundation and repository structure
 - [x] Loops 001–003: repository foundation/layout milestones recorded as completed.
 - [x] Loop 002 — Repository Layout Validation; PR #3 merged.
-- [ ] Revalidate the current layout implementation against the full canonical-layout contract.
+- [x] Revalidate the current layout implementation for nested records, canonical date paths, binary roots, and symlink rejection; broader lifecycle/path edge-case coverage remains open.
 - [ ] Keep all required directory roots and placeholders; do not add production data.
 
 ### Project registration
 - [x] Loop 004 — Registration schema validation; PR #7 merged.
-- [ ] Correct stale repository-owner references (the current repository is `AsarTezpuri/TS-assets`; confirm repository metadata before changing identity constants).
+- [x] Correct stale repository-owner references using verified repository metadata (`AsarTezpuri/TS-assets`).
 - [ ] Validate actual project-registration state documents against the schema and all approved invariants, not just parse the schema JSON.
 - [ ] Verify required repository path, project code/status, timezone, catalogue, and quota constraints.
 
 ### Asset identity and allocation
 - [x] Canonical Asset ID format and upload-date semantics approved.
 - [x] Durable allocation/high-water-mark approach approved.
-- [ ] Verify that nested, date-sharded records are all discovered and checked.
+- [x] Verify that nested, date-sharded records are discovered and checked.
 - [ ] Verify duplicate IDs, duplicate paths, collisions, allocation scope, and no-reuse rules with positive and negative fixtures.
 - [ ] Verify full upload timestamp/date metadata and timezone handling.
 
 ### Binary inventory, quota, and integrity
 - [x] Loop 008 — Binary inventory/quota/integrity milestone recorded as merged (PR #17).
 - [x] Hard quota recorded as 800,000,000 bytes.
-- [ ] Revalidate primary and preview byte-size accounting against actual files and registry metadata.
-- [ ] Revalidate SHA-256 integrity for primary and preview binaries.
-- [ ] Verify unsafe paths and symlinks are rejected.
-- [ ] Detect missing files, orphan binaries, path collisions, and inconsistent inventory entries.
+- [x] Revalidate primary and preview byte-size accounting against actual files and registry metadata.
+- [x] Revalidate SHA-256 integrity for primary and preview binaries (including the new `preview_sha256` record field).
+- [x] Verify unsafe paths and symlinks are rejected.
+- [x] Implement missing-file, orphan-candidate, path-collision, and inconsistent inventory detection; expand dedicated negative fixtures for each case.
 - [ ] Verify quota accounting and boundary/over-quota cases using automated fixtures.
 
 ### Lifecycle and dependency consistency
@@ -107,17 +107,17 @@ Legend:
 ### Registry, operation, and audit consistency
 - [x] Loop 010 — Registry/operation/audit consistency milestone recorded as merged.
 - [x] Loop 011 — Operation-audit validator milestone recorded as merged.
-- [ ] Revalidate operation IDs and project identity across registry records, operation envelopes, and audit events.
-- [ ] Detect missing evidence and conflicting identities.
+- [x] Revalidate operation IDs and project identity across registry records, operation envelopes, and audit events.
+- [x] Detect missing evidence and conflicting project identities.
 - [ ] Keep audit evidence immutable and registry state authoritative.
-- [ ] Ensure validation never performs an unauthorised registry rollback or mutation.
+- [x] Keep validation read-only; no registry rollback or mutation is performed.
 
 ### Remaining validation and delivery gates
 - [ ] Complete operation-envelope schema and lifecycle-evidence validation.
 - [ ] Complete comprehensive repository-integrity validation across all relevant directories and document types.
-- [ ] Complete durable allocation reconciliation.
-- [ ] Complete canonical-path/date/timezone reconciliation.
-- [ ] Complete project-registration reconciliation.
+- [x] Implement durable allocation reconciliation and high-water-mark checks; broaden fixtures for additional allocation edge cases.
+- [x] Implement canonical record/asset/preview/evidence path checks and project-timezone upload-date checks; broaden boundary-date fixtures.
+- [x] Implement project-registration identity, required-path, timezone, chronology, catalogue, and quota invariants; production registration remains uninitialised.
 - [ ] Run the full positive and negative test suite and inspect actual CI logs.
 - [ ] Only after the above gates pass, consider controlled production initialisation.
 - [ ] Keep production assets, production registry records, provider calls, and TaleSmith integration disabled until their explicit later gates are approved.
@@ -150,10 +150,10 @@ This section records the current review findings. “Correction needed” means 
   - [ ] Ensure all described cross-document checks are implemented and exercised by negative fixtures.
 
 - [x] `docs/operations/binary-inventory-validation.md` — relevant and retained.
-  - [ ] Implement or accurately qualify claims about primary/preview size and hash verification, symlink rejection, orphan detection, and quota accounting.
+  - [x] Align primary/preview size and SHA-256 claims with the validator and asset-record schema.
 
 - [x] `docs/operations/canonical-path-layout.md` — relevant and retained.
-  - [ ] Implement or accurately qualify deep canonical-path, date-shard, upload-date, and timezone checks.
+  - [x] Implement canonical asset, preview, record, audit, and operation paths plus timezone-aware upload-date validation.
 
 - [x] `docs/operations/project-registration-validation.md` — relevant and retained.
   - [ ] Replace stale `codistic-pawn` owner references with verified current repository identity.
@@ -186,16 +186,16 @@ This section records the current review findings. “Correction needed” means 
   - [ ] Add primary/preview binary size and SHA-256 checks, missing/orphan detection, and quota accounting where required by the approved contract.
 
 - [x] `tools/test_validate_registry.py` — relevant; retain and strengthen.
-  - [ ] Add invalid and negative fixtures for malformed schemas/documents, nested records, missing evidence, and identity conflicts.
+  - [x] Add negative fixtures for nested record path errors and duplicate IDs.\n  - [ ] Add dedicated negative fixtures for missing evidence, malformed state, and cross-document identity conflicts.
 
 - [x] `tools/test_binary_inventory.py` — relevant; retain and strengthen.
-  - [ ] Test real byte-size/hash comparisons, preview integrity, orphan/missing files, quota boundaries, and unsafe filesystem entries.
+  - [x] Test primary/preview byte-size and hash verification, mismatch rejection, and permanently-deleted-object presence.\n  - [ ] Add dedicated missing-preview, orphan-reporting, quota-boundary, and symlink-escape fixtures.
 
 - [x] `tools/test_asset_identity.py` — relevant; retain and strengthen.
   - [ ] Test nested record discovery, duplicate IDs/paths, canonical date shards, upload timestamp metadata, and invalid ID cases.
 
 - [x] `tools/test_asset_allocation.py` — relevant; retain and strengthen.
-  - [ ] Test allocation behaviour and invariants, not only schema shape; include high-water marks and no-reuse cases.
+  - [x] Test durable allocation high-water marks and permit gaps above the highest registered serial.\n  - [ ] Add remaining allocation-state negative fixtures; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility.
 
 - [x] `tools/test_path_layout.py` — relevant; retain and strengthen.
   - [ ] Test canonical date-sharded record paths and path/time consistency, not only directory presence, symlinks, and containment.
@@ -203,10 +203,10 @@ This section records the current review findings. “Correction needed” means 
 ### CI workflows
 
 - [x] `.github/workflows/registry-validation.yml` — relevant; retain.
-  - [ ] Ensure it runs the complete registry, schema, operation, audit, identity, and reconciliation validations required by the approved plan.
+  - [x] Run all current registry, binary, identity, allocation, layout, schema, and read-only consistency checks; lifecycle/dependency coverage remains a later checkpoint.
 
 - [x] `.github/workflows/layout-validation.yml` — relevant; retain.
-  - [ ] Ensure it runs the complete canonical layout/path checks and relevant negative fixtures.
+  - [x] Run current canonical layout and binary inventory fixtures; extend as remaining path/lifecycle edge cases are implemented.
 
 **CI rule:** A green workflow is evidence only for the commands and assertions it actually ran. It must not be described as proof of checks that are absent from the validator or tests.
 
