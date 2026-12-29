@@ -111,10 +111,13 @@ connected component; the validator never cascades or repairs dependencies.
 
 The validator enforces the dependency catalogue, local blocking-reference
 resolution, blocking-cycle detection, and operation-specific blocking-dependent
-checks for Active → Trash. Lifecycle operation evidence also binds creator
-approval, remote object classifications, expected revisions, and original/preview
-synchronisation. Provider authenticity remains the pawn-storage adapter's
-responsibility; complete frozen bulk-manifest reconciliation remains open.
+checks for every lifecycle transition. Lifecycle operation evidence binds creator
+approval, immutable operation reason, remote object classifications, expected
+revisions, and original/preview synchronisation. Frozen bulk manifests are
+validated by canonical digest and exact target/revision binding; bulk-result
+snapshots are reconciled against the full manifest target set and per-asset
+operation outcomes. Provider authenticity and runtime mutation remain the
+pawn-storage adapter's responsibility.
 
 ## Canonical path reconciliation
 
@@ -130,8 +133,10 @@ bytes, then perform any approved relocation as a separately tracked operation.
 Audit gaps and orphaned audit events are classified as reconciliation warnings;
 project/operation identity conflicts and duplicate indistinguishable audit
 checkpoints are validation errors. The validator does not infer or recreate
-missing evidence. Full lifecycle transition and creator-approval proof remains
-a separate checkpoint.
+missing evidence. Lifecycle evidence is cross-checked against the authoritative
+registry record, registered creator identity, expected revision, object-role
+synchronisation, and applicable remote verification classification. The
+validator does not itself authenticate provider responses or execute mutations.
 
 
 ## Project registration reconciliation
