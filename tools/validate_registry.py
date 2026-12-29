@@ -93,7 +93,7 @@ def _json_files(folder: Path) -> list[Path]:
     return sorted(p for p in folder.rglob("*.json") if p.is_file() and not p.name.endswith(".schema.json"))
 
 
-def validate_records(root: Path = ROOT, timezone_name: str | None = None) -> list[str]:
+def validate_records(root: Path = ROOT, timezone_name: str | None = None, project_code: str | None = None) -> list[str]:
     errors: list[str] = []
     schema_path = root / "registry/schemas/asset-record.schema.json"
     if not schema_path.is_file():
@@ -124,11 +124,22 @@ def validate_records(root: Path = ROOT, timezone_name: str | None = None) -> lis
             if not match:
                 errors.append(f"{rel(path, root)}: Asset ID does not match canonical grammar")
                 continue
+            if int(match["serial"]) < 1:
+                errors.append(f"{rel(path, root)}: Asset ID serial must start at 0001")
+            if project_code and match["project"] != project_code:
+                errors.append(f"{rel(path, root)}: Asset ID project segment does not match registered project code")
             try:
                 date(2000, int(match["ddmm"][2:]), int(match["ddmm"][:2]))
             except ValueError:
                 errors.append(f"{rel(path, root)}: Asset ID contains an impossible DDMM date")
             scope = record.get("scope", {})
+            if (match["scope"] == "sh") != (scope.get("kind") == "shared"):
+                errors.append(f"{rel(path, root)}: shared scope must use sh and story scope must not use sh")
+            created, updated = _parse_datetime(record.get("created_at")), _parse_datetime(record.get("updated_at"))
+            if created is None or updated is None:
+                errors.append(f"{rel(path, root)}: created_at and updated_at must be timezone-aware")
+            elif updated < created:
+                errors.append(f"{rel(path, root)}: updated_at cannot precede created_at")
             expected = {
                 "scope": scope.get("story_code"),
                 "purpose_code": record.get("purpose_code"),
@@ -300,14 +311,15 @@ def validate_registration_invariants(root: Path = ROOT) -> tuple[list[str], dict
     return errors, data
 
 
-def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str, dict], dict[str, dict]]:
+def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str, list[dict]], dict[str, dict]]:
     errors: list[str] = []
     schema_specs = (
         (root / "audit/schemas/audit-event.schema.json", root / "audit", "audit"),
         (root / "operations/schemas/operation-envelope.schema.json", root / "operations/envelopes", "operation"),
     )
-    audits: dict[str, dict] = {}
+    audits: dict[str, list[dict]] = {}
     operations: dict[str, dict] = {}
+    seen_event_ids: dict[str, str] = {}
     for schema_path, folder, kind in schema_specs:
         if not schema_path.is_file():
             errors.append(f"required {kind} schema is missing: {rel(schema_path, root)}")
@@ -328,10 +340,12 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
                     expected_audit_path = folder / occurred_utc.strftime("%Y") / occurred_utc.strftime("%m") / f"{doc.get('event_id')}.json" if occurred else None
                     if expected_audit_path is not None and path != expected_audit_path:
                         errors.append(f"{rel(path, root)}: audit filename must match event_id")
-                    key = doc["operation_id"]
-                    if key in audits:
-                        errors.append(f"{rel(path, root)}: duplicate audit operation_id {key}")
-                    audits[key] = doc
+                    event_id = doc["event_id"]
+                    if event_id in seen_event_ids:
+                        errors.append(f"{rel(path, root)}: duplicate event_id {event_id} also in {seen_event_ids[event_id]}")
+                    else:
+                        seen_event_ids[event_id] = rel(path, root)
+                    audits.setdefault(doc["operation_id"], []).append(doc)
                 else:
                     expected = folder / f"{doc.get('operation_id')}.json"
                     if path != expected:
@@ -409,10 +423,12 @@ def validate_binary_inventory(root: Path = ROOT) -> tuple[list[str], list[str]]:
 
 def validate_cross_document_consistency(
     records_root: Path = ROOT, registration: dict | None = None,
-    audits: dict[str, dict] | None = None, operations: dict[str, dict] | None = None,
-) -> list[str]:
+    audits: dict[str, list[dict]] | None = None, operations: dict[str, dict] | None = None,
+) -> tuple[list[str], list[str]]:
     errors: list[str] = []
+    warnings: list[str] = []
     audits, operations = audits or {}, operations or {}
+    record_operation_ids: set[str] = set()
     for path in _json_files(records_root / "registry/records"):
         try:
             record = load_json(path, records_root)
@@ -421,15 +437,31 @@ def validate_cross_document_consistency(
         if not isinstance(record, dict):
             continue
         operation_id = record.get("operation_id")
+        if operation_id:
+            record_operation_ids.add(operation_id)
         envelope = operations.get(operation_id)
-        audit = audits.get(operation_id)
+        event_list = audits.get(operation_id, [])
+        if envelope and envelope.get("project_id") != record.get("project_id"):
+            errors.append(f"{rel(path, records_root)}: operation project_id conflicts with asset record")
         if not envelope:
-            errors.append(f"{rel(path, records_root)}: no operation envelope for {operation_id}")
-        if not audit:
-            errors.append(f"{rel(path, records_root)}: no audit event for {operation_id}")
-        for doc_kind, doc in (("operation", envelope), ("audit", audit)):
-            if doc and doc.get("project_id") != record.get("project_id"):
-                errors.append(f"{rel(path, records_root)}: {doc_kind} project_id conflicts with asset record")
+            warnings.append(f"operation evidence gap for {operation_id}: no envelope found for {rel(path, records_root)}")
+        if not event_list:
+            warnings.append(f"audit gap for {operation_id}: no audit event found for {rel(path, records_root)}")
+        seen_checkpoints: set[tuple[str, str]] = set()
+        for event in event_list:
+            if event.get("project_id") != record.get("project_id"):
+                errors.append(f"{rel(path, records_root)}: audit project_id conflicts with asset record")
+            checkpoint = (event.get("event_type", ""), event.get("outcome", ""))
+            if checkpoint in seen_checkpoints:
+                errors.append(f"{rel(path, records_root)}: repeated indistinguishable audit checkpoint for operation {operation_id}")
+            seen_checkpoints.add(checkpoint)
+    for operation_id, event_list in audits.items():
+        if operation_id not in record_operation_ids:
+            for event in event_list:
+                warnings.append(
+                    f"orphaned audit evidence {event.get('event_id')} for operation {operation_id}: "
+                    "no matching registry record; investigate without recreating the record"
+                )
     if registration:
         for path in _json_files(records_root / "registry/records"):
             try:
@@ -444,8 +476,7 @@ def validate_cross_document_consistency(
                 errors.append(f"{rel(path, records_root)}: purpose_code is not in project catalogue")
             if record.get("file_type_code") not in registration.get("allowed_file_type_codes", []):
                 errors.append(f"{rel(path, records_root)}: file_type_code is not in project catalogue")
-    return errors
-
+    return errors, warnings
 
 
 def validate_allocation_reconciliation(root: Path = ROOT, registration: dict | None = None) -> list[str]:
@@ -522,15 +553,17 @@ def main() -> int:
     record_files = _json_files(ROOT / "registry/records")
     if record_files and registration is None:
         errors.append("asset records exist but project registration is uninitialised")
-    errors += validate_records(ROOT, registration.get("timezone") if registration else None)
+    errors += validate_records(ROOT, registration.get("timezone") if registration else None, registration.get("project_code") if registration else None)
     errors += validate_allocation_reconciliation(ROOT, registration)
     evidence_errors, audits, operations = validate_evidence_documents()
     errors += evidence_errors
-    errors += validate_cross_document_consistency(ROOT, registration, audits, operations)
+    consistency_errors, consistency_warnings = validate_cross_document_consistency(ROOT, registration, audits, operations)
+    errors += consistency_errors
     binary_errors, warnings = validate_binary_inventory()
+    warnings += consistency_warnings
     errors += binary_errors
     if warnings:
-        print("TS-assets inventory warnings:")
+        print("TS-assets validation warnings (review/reconciliation required where applicable):")
         for warning in warnings:
             print(f" - {warning}")
     if errors:

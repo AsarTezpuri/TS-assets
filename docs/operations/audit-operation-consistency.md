@@ -16,28 +16,28 @@ The validator must not repair documents, infer a missing event, or rewrite an as
 For every asset record with an `operation_id`:
 
 1. The operation ID must be a non-empty stable identifier.
-2. The corresponding operation envelope, when present in a future initialized repository, must identify the same project and operation type.
+2. The corresponding operation envelope, when present, must identify the same project and operation ID. Its operation type is validated as a non-empty schema field; asset records do not currently carry a separate operation-type field for direct comparison.
 3. Audit events that describe the same mutation must carry that exact operation ID.
 4. Event IDs must be globally unique within the repository snapshot.
 5. Repeated events for one operation are permitted only when their event types/outcomes represent distinct, documented checkpoints; duplicate event IDs are never permitted.
 
-The initial validator does not require a corresponding audit event for every asset record because existing design permits a registry commit to succeed while audit append fails. That state must be reported for reconciliation, not silently rejected or repaired.
+The validator does not require a corresponding audit event for every asset record because a registry commit may succeed while audit append fails. Missing envelopes and audit events are reported as evidence gaps for reconciliation, not treated as automatic registry invalidity and never silently repaired.
 
 ## Lifecycle evidence checks
 
-A future consistency report should classify, not mutate, these conditions:
+The current read-only consistency report classifies, and never mutates, these conditions:
 
 - Registry record exists, expected audit event exists: recorded state is consistent at the document layer.
 - Registry record exists, expected audit event is absent: audit gap; keep the registry authoritative and flag reconciliation.
 - Audit event exists, registry record is absent: orphaned evidence; investigate, do not recreate the record automatically.
 - Event and record disagree on project or operation identity: conflict; block automated mutation.
-- Multiple incompatible lifecycle events claim the same operation: conflict requiring explicit review.
+- Repeated indistinguishable event-type/outcome checkpoints for one operation: conflict requiring explicit review. Full lifecycle transition ordering and approval-proof validation remain a separate checkpoint.
 
-Remote binary presence, byte length and SHA-256 require independent provider evidence and are outside JSON-only validation.
+Remote binary presence, byte length and SHA-256 are checked separately by the binary-inventory validator. Full lifecycle transition semantics, including creator approval and proof of remote absence, remain a later evidence-contract checkpoint.
 
 ## Report requirements
 
-When implemented, the read-only report should include the exact document paths, asset/operation/event IDs, classification and reason. It must avoid copying credentials or private payloads. Output ordering should be deterministic so CI results are reproducible.
+The read-only validator reports deterministic evidence-gap warnings and rejects identity conflicts, duplicate event IDs, and repeated indistinguishable checkpoints. Warnings identify the operation and the related registry record or event. It does not copy credentials or private payloads.
 
 ## Quota and deletion interaction
 

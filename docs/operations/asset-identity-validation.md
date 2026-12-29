@@ -8,14 +8,14 @@ An Asset ID contains five segments:
 
 `PROJECT-STORY-PURPOSE-TYPE-DDMM.SERIAL`
 
-The validator cross-checks each segment against the authoritative asset record and project registration:
+The validator cross-checks each segment against the authoritative asset record and, when a registration document is present, project registration:
 
 - Project code equals the registered project code.
 - Story/shared code equals `scope.story_code`.
 - `sh` is used exactly when `scope.kind` is `shared`; all other story codes use `story`.
 - Purpose and file-type segments equal their corresponding record fields.
 - The DDMM segment equals the day and month of the full `upload_date_local`.
-- Serial is numeric, at least four digits, and starts at 0001. It may grow beyond four digits; it is never truncated or wrapped.
+- Serial is numeric, at least four digits, and greater than zero (the first issued value is `0001`). It may grow beyond four digits; it is never truncated or wrapped.
 
 Asset IDs remain permanent identities. A changed title or filename does not authorize changing or reusing an issued ID.
 
@@ -29,7 +29,7 @@ Asset IDs remain permanent identities. A changed title or filename does not auth
 
 ## Record chronology
 
-- `updated_at` must not precede `created_at`.
+- `created_at` and `updated_at` must be timezone-aware.\n- `updated_at` must not precede `created_at`.
 - Registry records cannot be accepted before project registration exists.
 - Project identity is checked against the registration document.
 
