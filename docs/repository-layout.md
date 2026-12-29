@@ -10,19 +10,25 @@ The reusable storage engine, validation logic, GitHub operations, quota enforcem
 
 ```text
 TS-assets/
+├── .github/
+│   └── workflows/
 ├── assets/
-│   └── YYYY/MM/DD/
 ├── previews/
-│   └── YYYY/MM/DD/
 ├── registry/
 │   ├── records/
-│   │   └── YYYY/MM/
 │   ├── indexes/
+│   ├── schemas/
 │   └── state/
 ├── audit/
-│   └── YYYY/MM/
+│   └── schemas/
+├── operations/
+│   ├── envelopes/
+│   ├── manifests/
+│   ├── bulk-results/
+│   └── schemas/
 ├── docs/
-│   └── repository-layout.md
+│   └── operations/
+├── tools/
 └── README.md
 ```
 

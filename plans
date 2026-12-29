@@ -4,7 +4,7 @@
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
 **Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.
 
-**Latest implementation updates (2026-12-29):** PRs #1–#5 remain merged with their recorded milestones. PR #8 merged as `e12b4693f17d37a4d4049bf8097a715992effe61066e62decb996b0ac7bebb8e` (dependency catalogue/graph validation); PR #9 merged as `389c3272792c36b38ff3b4ae6902da32ca3e344fd9383cf8fdfdc7eb69040eb1` (lifecycle evidence schema and cross-document validation); PR #10 merged as `8498d18d0ee353ffd6c372aede80a14cbd3b3b01baa8e85f7101dbe2c22c136f` (frozen bulk manifests and per-asset binding); PR #11 merged as `ed1ea96ea08a2f2084667e53f027bb15eeb9ef199e2d930715df928ef703b270` (blocking dependents block every lifecycle transition); PR #13 merged as `f31e8720dbab24637b75a5fcde4f3d8787682f0ee6729caffe1b0b135f1e9e0d` (aggregate bulk-result reconciliation); PR #15 merged as `c8dd9cb28f8e1e61e987b50ec5f60d74e339401e1af3685a847b2450628641ef` (managed metadata-tree safety); PR #16 merged as `1ff112bebcf151f9aec04e9661c9e60fe2a34bebbcd074eeb7e98448240cb5a2` (foundation completion review); PR #17 merged as `21f5a883d5c66edcd73ba83a5b01d53195f1cbf9fdb4bd2738d5a9003e3c487a` (required immutable lifecycle operation reason). Latest applicable CI passed for PR #17 before merge; main-branch validation is running on the merge commit. PR #18 was a stale duplicate of the already-merged bulk-manifest work and was closed without merging. Provider authentication, runtime CAS/idempotency/recovery, production initialisation, and TaleSmith integration remain separate gates.
+**Latest implementation updates (2026-12-29):** PRs #1–#5 remain merged with their recorded milestones. PR #8 merged as `e12b4693f17d37a4d4049bf8097a715992effe61066e62decb996b0ac7bebb8e` (dependency catalogue/graph validation); PR #9 merged as `389c3272792c36b38ff3b4ae6902da32ca3e344fd9383cf8fdfdc7eb69040eb1` (lifecycle evidence schema and cross-document validation); PR #10 merged as `8498d18d0ee353ffd6c372aede80a14cbd3b3b01baa8e85f7101dbe2c22c136f` (frozen bulk manifests and per-asset binding); PR #11 merged as `ed1ea96ea08a2f2084667e53f027bb15eeb9ef199e2d930715df928ef703b270` (blocking dependents block every lifecycle transition); PR #13 merged as `f31e8720dbab24637b75a5fcde4f3d8787682f0ee6729caffe1b0b135f1e9e0d` (aggregate bulk-result reconciliation); PR #15 merged as `c8dd9cb28f8e1e61e987b50ec5f60d74e339401e1af3685a847b2450628641ef` (managed metadata-tree safety); PR #16 merged as `1ff112bebcf151f9aec04e9661c9e60fe2a34bebbcd074eeb7e98448240cb5a2` (foundation completion review); PR #17 merged as `21f5a883d5c66edcd73ba83a5b01d53195f1cbf9fdb4bd2738d5a9003e3c487a` (required immutable lifecycle operation reason). Latest applicable CI passed before PR #17 merged; main-branch registry validation also passed on the final documentation-reconciliation commit `fd9e88d2`. PR #18 was a stale duplicate of the already-merged bulk-manifest work and was closed without merging. Provider authentication, runtime CAS/idempotency/recovery, production initialisation, and TaleSmith integration remain separate gates.
 
 ---
 
@@ -92,7 +92,7 @@ Legend:
 - [x] Verify timezone-aware upload timestamps, local-date conversion, DDMM consistency, and record chronology.
 
 ### Binary inventory, quota, and integrity
-- [x] Loop 008 — Binary inventory/quota/integrity milestone recorded as merged (PR #17).
+- [x] Loop 008 — Binary inventory/quota/integrity milestone recorded as completed. (PR #17 is the later lifecycle-operation-reason change, not the binary-inventory milestone.)
 - [x] Hard quota recorded as 800,000,000 bytes.
 - [x] Revalidate primary and preview byte-size accounting against actual files and registry metadata.
 - [x] Revalidate SHA-256 integrity for primary and preview binaries (including the new `preview_sha256` record field).
@@ -101,8 +101,8 @@ Legend:
 - [x] Add quota boundary/over-quota fixtures; the validator enforces the hard limit.
 
 ### Lifecycle and dependency consistency
-- [x] Lifecycle/dependency milestone recorded as merged in PR #18.
-- [ ] Revalidate Active, Trash, and Permanently Deleted transitions.
+- [x] Lifecycle/dependency milestone recorded as merged in PR #8; dependent-blocking enforcement was completed in PR #11. PR #18 was a stale duplicate and was closed without merging.
+- [x] Revalidate Active, Trash, and Permanently Deleted transition evidence and state consistency in the read-only TS-assets validator. Runtime execution, provider-authenticated object movement/deletion, and recovery remain pawn-storage responsibilities.
 - [x] Validate the approved transition table, original/preview synchronisation, operation-bound dependency blockers for every lifecycle transition, and incomplete/partial remote outcomes in read-only evidence validation (PRs #9 and #11; registry CI passed). Runtime movement/restoration/deletion remains a pawn-storage responsibility.
 - [x] Verify preview-size and SHA-256 reconciliation against the actual preview binary.
 - [x] Require explicit registered-creator approval and `absent_verified` evidence for every stored object before a permanent-deletion operation can pass TS-assets evidence validation. Provider-authenticated proof of actual remote absence remains a pawn-storage adapter responsibility.
@@ -116,7 +116,7 @@ Legend:
 - [x] L1/L3/L4/L5/L6 structural evidence schema and read-only checks: allowed transitions, creator approval bound to registered identity, object evidence, expected revision, original/preview synchronisation, and remote verification classification (PR #9 merged; registry and layout CI passed).
 - [x] L8 frozen manifest schema, canonical SHA-256 digest, sorted unique target set, dependency snapshot, and per-asset operation binding (PR #10 merged; registry and layout CI passed).
 - [x] Active and Trash blocking dependents block every lifecycle transition (PR #11 merged; registry CI passed).
-- [x] Validate a separate bulk-result snapshot against the exact manifest target set and each per-asset operation; derive aggregate success/partial/failure without claiming atomicity (PR pending CI).
+- [x] Validate a separate bulk-result snapshot against the exact manifest target set and each per-asset operation; derive aggregate success/partial/failure without claiming atomicity (PR #13 merged; registry and layout CI passed).
 - [ ] Implement pawn-storage runtime enforcement: authenticated creator approval, provider-specific remote proof, compare-and-swap, idempotency, recovery, and append-only audit writes.
 - [ ] Keep production initialisation and TaleSmith integration behind their separate explicit gates.
 
@@ -132,7 +132,8 @@ Legend:
 
 ### Remaining validation and delivery gates
 - [x] Complete TS-assets read-only lifecycle evidence validation for dependency rules, allowed transitions, creator approval binding, original/preview synchronisation, remote-proof classification, and frozen manifest binding.
-- [x] Complete whole-manifest operation-set and aggregate-outcome reconciliation with per-asset operation binding and success/partial/failure aggregation (PR #13 merged; registry and layout CI passed).\n- [x] Require a non-empty immutable lifecycle operation reason, included in the request fingerprint, to prevent replay with altered intent (PR #17 merged; pre-merge registry and layout CI passed).
+- [x] Complete whole-manifest operation-set and aggregate-outcome reconciliation with per-asset operation binding and success/partial/failure aggregation (PR #13 merged; registry and layout CI passed).
+- [x] Require a non-empty immutable lifecycle operation reason, included in the request fingerprint, to prevent replay with altered intent (PR #17 merged; main-branch registry validation passed on the subsequent main commit).
 - [x] Complete repository-root, managed metadata-tree, schema, registry/state/evidence, lifecycle/bulk, binary, path, allocation, and CI integrity checks (PR #15 merged; registry CI passed).
 - [x] Implement durable allocation reconciliation and high-water-mark checks; broaden fixtures for additional allocation edge cases.
 - [x] Implement canonical record/asset/preview/evidence path checks and project-timezone upload-date checks; broaden boundary-date fixtures.
