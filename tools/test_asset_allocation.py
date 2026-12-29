@@ -1,5 +1,6 @@
 """Durable asset-ID allocation schema and reconciliation checks."""
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
