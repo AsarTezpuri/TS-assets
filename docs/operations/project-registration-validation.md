@@ -1,6 +1,6 @@
 # Project Registration Validation Contract
 
-**Status:** Enforced by the read-only registry validator; production registration remains uninitialized.
+**Status:** The registration schema is validated on every run. Project-specific registration invariants are enforced when a production registration document is present; production registration remains intentionally uninitialised.
 
 ## Fixed repository identity
 
@@ -9,7 +9,7 @@ must identify:
 
 - project ID: `talesmith`;
 - project code: `ts`;
-- repository owner: `codistic-pawn`;
+- repository owner: `AsarTezpuri`;
 - repository name: `TS-assets`;
 - default branch: `main`.
 
