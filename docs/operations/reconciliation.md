@@ -99,6 +99,16 @@ contains the document schema and read-only checks only; compare-and-swap,
 single-writer coordination and allocation mutation remain engine responsibilities.
 
 
+## Dependency reference validation
+
+At the registry-document layer, dependency entries must not duplicate the
+same `(kind, reference_id)` pair or refer back to their own Asset ID. The
+current schema does not define a closed catalogue of dependency kinds or
+guarantee that every reference points to another asset record; the validator
+therefore does not assume that every reference is an Asset ID or reject
+external/story/scene references as missing. Full dependency-graph and
+delete-blocking semantics remain part of the lifecycle contract checkpoint.
+
 ## Canonical path reconciliation
 
 The validator requires original assets, previews and registry records to use

@@ -159,6 +159,72 @@ class BinaryInventoryTests(unittest.TestCase):
             errors, _ = validate_registry.validate_binary_inventory(root)
             self.assertTrue(any("symlink is not permitted" in error for error in errors), errors)
 
+    def test_preview_size_and_hash_mismatch_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "assets").mkdir()
+            (root / "previews").mkdir()
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            primary, preview = b"primary", b"actual-preview"
+            (root / "assets/source.bin").write_bytes(primary)
+            (root / "previews/source.webp").write_bytes(preview)
+            record = {
+                "status": "active",
+                "repository_path": "assets/source.bin",
+                "size_bytes": len(primary),
+                "sha256": hashlib.sha256(primary).hexdigest(),
+                "preview_path": "previews/source.webp",
+                "preview_size_bytes": 1,
+                "preview_sha256": "0" * 64,
+            }
+            (root / "registry/records/2026/12/source.json").write_text(json.dumps(record), encoding="utf-8")
+            errors, _ = validate_registry.validate_binary_inventory(root)
+            self.assertTrue(any("previews/source.webp size" in error for error in errors), errors)
+            self.assertTrue(any("previews/source.webp SHA-256 mismatch" in error for error in errors), errors)
+
+    def test_trash_assets_and_previews_still_count_toward_quota(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "assets").mkdir()
+            (root / "previews").mkdir()
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            primary, preview = b"123", b"456"
+            (root / "assets/trash.bin").write_bytes(primary)
+            (root / "previews/trash.webp").write_bytes(preview)
+            record = {
+                "status": "trash",
+                "repository_path": "assets/trash.bin",
+                "size_bytes": len(primary),
+                "sha256": hashlib.sha256(primary).hexdigest(),
+                "preview_path": "previews/trash.webp",
+                "preview_size_bytes": len(preview),
+                "preview_sha256": hashlib.sha256(preview).hexdigest(),
+            }
+            (root / "registry/records/2026/12/trash.json").write_text(json.dumps(record), encoding="utf-8")
+            with patch.object(validate_registry, "HARD_QUOTA_BYTES", 5):
+                errors, _ = validate_registry.validate_binary_inventory(root)
+            self.assertTrue(any("exceeds hard quota" in error for error in errors), errors)
+
+    def test_permanently_deleted_absent_objects_contribute_zero_quota(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "assets").mkdir()
+            (root / "previews").mkdir()
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            record = {
+                "status": "permanently_deleted",
+                "repository_path": "assets/removed.bin",
+                "size_bytes": 999,
+                "sha256": "0" * 64,
+                "preview_path": "previews/removed.webp",
+                "preview_size_bytes": 999,
+                "preview_sha256": "0" * 64,
+            }
+            (root / "registry/records/2026/12/removed.json").write_text(json.dumps(record), encoding="utf-8")
+            errors, _ = validate_registry.validate_binary_inventory(root)
+            self.assertEqual(errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()
