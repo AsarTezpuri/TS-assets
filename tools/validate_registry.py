@@ -308,8 +308,14 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
                 doc = load_json(path, root)
                 _validator(schema_path, root).validate(doc)
                 if kind == "audit":
-                    if path.parent != folder / doc.get("occurred_at", "")[:4] / doc.get("occurred_at", "")[5:7]:
-                        errors.append(f"{rel(path, root)}: audit path must be sharded by UTC year/month")
+                    occurred = _parse_datetime(doc.get("occurred_at"))
+                    if occurred is None:
+                        errors.append(f"{rel(path, root)}: occurred_at must be timezone-aware")
+                    else:
+                        occurred_utc = occurred.astimezone(timezone.utc)
+                        expected_dir = folder / occurred_utc.strftime("%Y") / occurred_utc.strftime("%m")
+                        if path.parent != expected_dir:
+                            errors.append(f"{rel(path, root)}: audit path must be sharded by UTC year/month")
                     key = doc["operation_id"]
                     if key in audits:
                         errors.append(f"{rel(path, root)}: duplicate audit operation_id {key}")
@@ -344,7 +350,7 @@ def validate_binary_inventory(root: Path = ROOT) -> tuple[list[str], list[str]]:
         status = record.get("status")
         for field, size_field, hash_field in (
             ("repository_path", "size_bytes", "sha256"),
-            ("preview_path", "preview_size_bytes", None),
+            ("preview_path", "preview_size_bytes", "preview_sha256"),
         ):
             value = record.get(field)
             if value is None:
