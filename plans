@@ -56,7 +56,9 @@ The repository must retain the project-specific roots and their intended roles:
 - `registry/state/` — project registration and durable allocation state.
 - `audit/` — append-only audit evidence and schemas.
 - `operations/envelopes/` — operation envelopes/evidence and schemas.
-- `operations/manifests/` — frozen bulk/date-scoped lifecycle manifests.
+- `operations/manifests/` — immutable frozen bulk/date-scoped lifecycle manifests.
+- `operations/bulk-results/` — current aggregate and per-asset outcomes for a frozen manifest.
+- `operations/bulk-results/` — current aggregate and per-asset outcomes for a frozen manifest.
 - `docs/` — repository, contract, and operational documentation.
 - `tools/` — validators and automated tests.
 
@@ -115,7 +117,7 @@ Legend:
 - [x] L1/L3/L4/L5/L6 structural evidence schema and read-only checks: allowed transitions, creator approval bound to registered identity, object evidence, expected revision, original/preview synchronisation, and remote verification classification (PR #9 merged; registry and layout CI passed).
 - [x] L8 frozen manifest schema, canonical SHA-256 digest, sorted unique target set, dependency snapshot, and per-asset operation binding (PR #10 merged; registry and layout CI passed).
 - [x] Active and Trash blocking dependents block every lifecycle transition (PR #11 merged; registry CI passed).
-- [ ] Complete whole-manifest operation-set/aggregate-outcome reconciliation.
+- [x] Validate a separate bulk-result snapshot against the exact manifest target set and each per-asset operation; derive aggregate success/partial/failure without claiming atomicity (PR pending CI).
 - [ ] Implement pawn-storage runtime enforcement: authenticated creator approval, provider-specific remote proof, compare-and-swap, idempotency, recovery, and append-only audit writes.
 - [ ] Keep production initialisation and TaleSmith integration behind their separate explicit gates.
 
@@ -190,6 +192,7 @@ This section records the current review findings. “Correction needed” means 
 - [x] `operations/schemas/operation-envelope.schema.json`
 - [x] `operations/schemas/lifecycle-evidence.schema.json`
 - [x] `operations/schemas/bulk-manifest.schema.json`
+- [x] `operations/schemas/bulk-result.schema.json`
 
 - [x] Validate every schema document, including registry, state, audit, and operation schemas.
 - [x] Validate every present state, record, event, and envelope instance; production instances remain uninitialised.
@@ -244,6 +247,8 @@ This section records the current review findings. “Correction needed” means 
 - [x] `audit/.gitkeep`
 - [x] `operations/envelopes/.gitkeep`
 - [x] `operations/manifests/.gitkeep`
+- [x] `operations/bulk-results/.gitkeep`
+- [x] `operations/bulk-results/.gitkeep`
 - [x] `registry/indexes/.gitkeep`
 - [x] `registry/records/.gitkeep`
 - [x] `registry/state/.gitkeep`

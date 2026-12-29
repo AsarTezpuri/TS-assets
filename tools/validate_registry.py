@@ -24,7 +24,7 @@ ASSET_ID = re.compile(
 )
 REQUIRED_PATHS = (
     "assets", "previews", "registry/records", "registry/indexes",
-    "registry/state", "audit", "operations/envelopes", "operations/manifests",
+    "registry/state", "audit", "operations/envelopes", "operations/manifests", "operations/bulk-results",
 )
 
 
@@ -673,6 +673,99 @@ def validate_lifecycle_consistency(
     return errors
 
 
+def validate_bulk_results(
+    root: Path = ROOT, manifests: dict[str, dict] | None = None,
+    operations: dict[str, dict] | None = None,
+) -> list[str]:
+    """Reconcile aggregate bulk outcomes with every frozen target and its operation."""
+    errors: list[str] = []
+    manifests, operations = manifests or {}, operations or {}
+    schema_path = root / "operations/schemas/bulk-result.schema.json"
+    folder = root / "operations/bulk-results"
+    if not schema_path.is_file():
+        return [f"required bulk result schema is missing: {rel(schema_path, root)}"]
+    try:
+        validator = _validator(schema_path, root)
+    except Exception as exc:
+        return [f"cannot load bulk result schema: {exc}"]
+    for path in _json_files(folder):
+        try:
+            result = load_json(path, root)
+            validator.validate(result)
+            manifest_id = result["manifest_id"]
+            if path != folder / f"{manifest_id}.json":
+                errors.append(f"{rel(path, root)}: bulk result filename must match manifest_id")
+            manifest = manifests.get(manifest_id)
+            if manifest is None:
+                errors.append(f"{rel(path, root)}: bulk result references missing manifest {manifest_id}")
+                continue
+            for key in ("manifest_digest", "project_id", "target_count"):
+                if result.get(key) != manifest.get(key):
+                    errors.append(f"{rel(path, root)}: bulk result {key} does not match frozen manifest")
+            created, updated = _parse_datetime(result.get("created_at")), _parse_datetime(result.get("updated_at"))
+            if created is None or updated is None:
+                errors.append(f"{rel(path, root)}: created_at and updated_at must be timezone-aware")
+            elif updated < created:
+                errors.append(f"{rel(path, root)}: updated_at cannot precede created_at")
+            targets = {
+                item.get("asset_id"): item.get("expected_revision")
+                for item in manifest.get("target_assets", [])
+            }
+            entries = result.get("asset_results", [])
+            asset_ids = [item.get("asset_id") for item in entries]
+            operation_ids = [item.get("operation_id") for item in entries]
+            if len(asset_ids) != len(set(asset_ids)):
+                errors.append(f"{rel(path, root)}: duplicate Asset ID in bulk result")
+            if len(operation_ids) != len(set(operation_ids)):
+                errors.append(f"{rel(path, root)}: one operation ID cannot serve multiple bulk targets")
+            if set(asset_ids) != set(targets):
+                errors.append(f"{rel(path, root)}: bulk result must contain exactly the frozen manifest target set")
+            if result.get("target_count") != len(entries):
+                errors.append(f"{rel(path, root)}: target_count does not match asset_results")
+            for item in entries:
+                operation_id = item.get("operation_id")
+                envelope = operations.get(operation_id)
+                if envelope is None:
+                    errors.append(f"{rel(path, root)}: missing per-asset operation envelope {operation_id}")
+                    continue
+                evidence = envelope.get("lifecycle_evidence") or {}
+                binding = evidence.get("bulk_manifest") or {}
+                if evidence.get("asset_id") != item.get("asset_id"):
+                    errors.append(f"{rel(path, root)}: operation {operation_id} targets a different Asset ID")
+                if binding.get("manifest_id") != manifest_id or binding.get("manifest_digest") != manifest.get("manifest_digest"):
+                    errors.append(f"{rel(path, root)}: operation {operation_id} is not bound to this frozen manifest")
+                if item.get("operation_status") != envelope.get("status"):
+                    errors.append(f"{rel(path, root)}: operation status does not match bulk result entry")
+                outcome = item.get("outcome")
+                op_status = envelope.get("status")
+                if outcome == "success" and op_status != "audit_committed":
+                    errors.append(f"{rel(path, root)}: successful asset outcome requires audit_committed operation")
+                if outcome == "partial" and op_status != "reconciliation_required":
+                    errors.append(f"{rel(path, root)}: partial asset outcome requires reconciliation_required operation")
+                if outcome == "pending" and op_status in ("audit_committed", "reconciliation_required"):
+                    errors.append(f"{rel(path, root)}: terminal operation cannot have pending asset outcome")
+                if outcome == "failure" and op_status not in ("prepared",):
+                    errors.append(f"{rel(path, root)}: failed asset outcome must remain before remote execution")
+            outcomes = [item.get("outcome") for item in entries]
+            if result.get("execution_state") == "running":
+                if result.get("aggregate_outcome") is not None:
+                    errors.append(f"{rel(path, root)}: running bulk result cannot have a final aggregate outcome")
+            else:
+                if "pending" in outcomes:
+                    errors.append(f"{rel(path, root)}: completed bulk result cannot contain pending asset outcomes")
+                if outcomes and all(value == "success" for value in outcomes):
+                    expected_aggregate = "success"
+                elif outcomes and all(value == "failure" for value in outcomes):
+                    expected_aggregate = "failure"
+                else:
+                    expected_aggregate = "partial"
+                if result.get("aggregate_outcome") != expected_aggregate:
+                    errors.append(f"{rel(path, root)}: aggregate_outcome does not match per-asset outcomes")
+        except Exception as exc:
+            errors.append(f"{rel(path, root)}: {exc}")
+    return errors
+
+
 def validate_binary_inventory(root: Path = ROOT) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -876,6 +969,7 @@ def main() -> int:
     manifest_errors, manifests = validate_bulk_manifests()
     errors += manifest_errors
     errors += validate_lifecycle_consistency(ROOT, registration, audits, operations, manifests)
+    errors += validate_bulk_results(ROOT, manifests, operations)
     binary_errors, warnings = validate_binary_inventory()
     warnings += consistency_warnings
     errors += binary_errors
