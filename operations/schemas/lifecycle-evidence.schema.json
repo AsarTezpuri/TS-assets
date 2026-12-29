@@ -393,6 +393,14 @@
         "target_expected_revision": {
           "type": "integer",
           "minimum": 1
+        },
+        "transition": {
+          "type": "string",
+          "enum": [
+            "active_to_trash",
+            "trash_to_active",
+            "trash_to_permanently_deleted"
+          ]
         }
       }
     }
