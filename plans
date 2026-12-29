@@ -4,7 +4,26 @@
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
 **Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.
 
-**Latest implementation updates (2026-12-29):** PRs #1–#5 remain merged with their recorded milestones. PR #8 merged as `e12b4693f17d37a4d4049bf8097a715992effe61066e62decb996b0ac7bebb8e` (dependency catalogue/graph validation); PR #9 merged as `389c3272792c36b38ff3b4ae6902da32ca3e344fd9383cf8fdfdc7eb69040eb1` (lifecycle evidence schema and cross-document validation); PR #10 merged as `8498d18d0ee353ffd6c372aede80a14cbd3b3b01baa8e85f7101dbe2c22c136f` (frozen bulk manifests and per-asset binding); PR #11 merged as `ed1ea96ea08a2f2084667e53f027bb15eeb9ef199e2d930715df928ef703b270` (blocking dependents block every lifecycle transition); PR #13 merged as `f31e8720dbab24637b75a5fcde4f3d8787682f0ee6729caffe1b0b135f1e9e0d` (aggregate bulk-result reconciliation); PR #15 merged as `c8dd9cb28f8e1e61e987b50ec5f60d74e339401e1af3685a847b2450628641ef` (managed metadata-tree safety); PR #16 merged as `1ff112bebcf151f9aec04e9661c9e60fe2a34bebbcd074eeb7e98448240cb5a2` (foundation completion review); PR #17 merged as `21f5a883d5c66edcd73ba83a5b01d53195f1cbf9fdb4bd2738d5a9003e3c487a` (required immutable lifecycle operation reason). Latest applicable CI passed before PR #17 merged; main-branch registry validation also passed on the final documentation-reconciliation commit `fd9e88d2`. PR #18 was a stale duplicate of the already-merged bulk-manifest work and was closed without merging. Provider authentication, runtime CAS/idempotency/recovery, production initialisation, and TaleSmith integration remain separate gates.
+
+
+## 0. Current progress snapshot — 2026-12-29
+
+**Estimated overall TS-assets delivery: 90% complete.** This is a milestone/scope estimate, not a line-of-code metric. It includes the TS-assets repository foundation plus the remaining production-readiness and TaleSmith integration gates. The read-only TS-assets repository foundation itself is **100% complete**.
+
+| Workstream | Completion | Evidence / remaining boundary |
+|---|---:|---|
+| Repository structure, schemas, registry contracts | 100% | Eight schema documents parse; required roots and layout are validated. |
+| Asset identity, allocation-state validation, binary inventory and integrity | 100% | Read-only validators and positive/negative fixtures are in place; runtime serial issuance remains in pawn-storage. |
+| Lifecycle, dependency, bulk-manifest and audit evidence validation | 100% | Read-only evidence and cross-document checks are implemented; runtime execution/authenticity remains in pawn-storage. |
+| Documentation and repository consistency review | 100% | PR #20 merged; layout workflow passed on its branch head. |
+| Production project registration / initial state | 0% | Intentionally uninitialised; requires its separate approval and runtime gate. |
+| TaleSmith end-to-end integration | 0% | Separate integration milestone; not part of the read-only repository foundation. |
+
+The 90% overall figure is a rounded planning estimate: all repository-foundation work is complete, while production initialisation and application integration remain deliberately gated. It must not be read as “90% of production runtime is implemented”; runtime enforcement is owned by pawn-storage and is tracked separately.
+
+**Latest main commit:** `e33eef94347600e00746a0258f29cdad796b9b734f201dcd394adb5caa6218b7` (PR #20). The PR-head layout validation passed. The main-branch layout workflow triggered after merge and was queued at the time of this update; confirm its final result before treating main-head CI as fully green.
+
+**Latest implementation updates (2026-12-29):** PRs #1–#5 remain merged with their recorded milestones. PR #8 merged as `e12b4693f17d37a4d4049bf8097a715992effe61066e62decb996b0ac7bebb8e` (dependency catalogue/graph validation); PR #9 merged as `389c3272792c36b38ff3b4ae6902da32ca3e344fd9383cf8fdfdc7eb69040eb1` (lifecycle evidence schema and cross-document validation); PR #10 merged as `8498d18d0ee353ffd6c372aede80a14cbd3b3b01baa8e85f7101dbe2c22c136f` (frozen bulk manifests and per-asset binding); PR #11 merged as `ed1ea96ea08a2f2084667e53f027bb15eeb9ef199e2d930715df928ef703b270` (blocking dependents block every lifecycle transition); PR #13 merged as `f31e8720dbab24637b75a5fcde4f3d8787682f0ee6729caffe1b0b135f1e9e0d` (aggregate bulk-result reconciliation); PR #15 merged as `c8dd9cb28f8e1e61e987b50ec5f60d74e339401e1af3685a847b2450628641ef` (managed metadata-tree safety); PR #16 merged as `1ff112bebcf151f9aec04e9661c9e60fe2a34bebbcd074eeb7e98448240cb5a2` (foundation completion review); PR #17 merged as `21f5a883d5c66edcd73ba83a5b01d53195f1cbf9fdb4bd2738d5a9003e3c487a` (required immutable lifecycle operation reason). Latest applicable CI passed before PR #17 merged; main-branch registry validation also passed on the final documentation-reconciliation commit `fd9e88d2`. PR #18 was a stale duplicate of the already-merged bulk-manifest work and was closed without merging. PR #20 merged as `e33eef94347600e00746a0258f29cdad796b9b734f201dcd394adb5caa6218b7` (stale checklist references corrected; repository-layout diagram aligned with actual roots). PR #20 head layout CI passed; post-merge main layout CI was queued at the time of this update. Provider authentication, runtime CAS/idempotency/recovery, production initialisation, and TaleSmith integration remain separate gates.
 
 ---
 
@@ -147,7 +166,7 @@ Legend:
 
 ---
 
-## 5. Current file review — correction checklist
+## 5. Current file review — verified status
 
 This section records the current review findings. “Correction needed” means the file is relevant and should be retained, but its current implementation or claims need work.
 
@@ -158,7 +177,7 @@ This section records the current review findings. “Correction needed” means 
   - [x] Keep the TS-assets / pawn-storage / TaleSmith ownership boundary explicit.
 
 - [x] `docs/repository-layout.md` — relevant and retained.
-  - [ ] Ensure the described paths and nesting match the actual repository layout and validator behaviour.
+  - [x] Ensure the described paths and nesting match the actual repository layout and validator behaviour; PR #20 aligned the diagram with the actual `operations/`, `tools/`, schema, and workflow roots.
 
 - [x] `docs/operations/asset-id-allocation-state.md` — relevant and retained.
   - [x] Align the documented allocation scope and high-water reconciliation; serial mutation/no-reuse remains the engine's responsibility.
@@ -198,7 +217,7 @@ This section records the current review findings. “Correction needed” means 
 - [x] Validate every present state, record, event, and envelope instance; production instances remain uninitialised.
 - [x] Add cross-document invariants for identity, operation/audit gaps, allocation high-water marks, canonical paths, dependency graph, lifecycle evidence, and frozen bulk-manifest bindings.
 
-### Validator and test code — correction required
+### Validator and test code — reviewed and retained
 
 - [x] `tools/validate_registry.py` — relevant; retain and strengthen.
   - [x] Discover asset records recursively so canonical nested paths are validated.
