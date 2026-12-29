@@ -5,17 +5,65 @@
   "description": "Immutable, append-only event document written by pawn-storage. Registry records remain authoritative for current asset state.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version","event_id","project_id","event_type","occurred_at","actor_id","operation_id","outcome","summary","evidence_references"],
+  "required": [
+    "schema_version",
+    "event_id",
+    "project_id",
+    "event_type",
+    "occurred_at",
+    "actor_id",
+    "operation_id",
+    "outcome",
+    "summary",
+    "evidence_references"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
-    "event_id": {"type":"string","minLength":8,"maxLength":128,"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$"},
-    "project_id": {"type":"string","minLength":2,"maxLength":63,"pattern":"^[a-z0-9][a-z0-9._-]{1,62}$"},
-    "event_type": {"type":"string","minLength":1},
-    "occurred_at": {"type":"string","format":"date-time"},
-    "actor_id": {"type":"string","minLength":1},
-    "operation_id": {"type":"string","minLength":1},
-    "outcome": {"type":"string","minLength":1},
-    "summary": {"type":"string","minLength":1},
-    "evidence_references": {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}}
+    "schema_version": {
+      "const": 1
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$"
+    },
+    "event_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actor_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_references": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
   }
 }
