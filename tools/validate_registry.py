@@ -385,8 +385,6 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
         (root / "operations/schemas/operation-envelope.schema.json", root / "operations/envelopes", "operation"),
     )
     lifecycle_schema_path = root / "operations/schemas/lifecycle-evidence.schema.json"
-    if not lifecycle_schema_path.is_file():
-        errors.append(f"required lifecycle evidence schema is missing: {rel(lifecycle_schema_path, root)}")
     lifecycle_validator = None
     if lifecycle_schema_path.is_file():
         try:
@@ -426,11 +424,14 @@ def validate_evidence_documents(root: Path = ROOT) -> tuple[list[str], dict[str,
                     expected = folder / f"{doc.get('operation_id')}.json"
                     if path != expected:
                         errors.append(f"{rel(path, root)}: operation envelope filename must match operation_id")
-                    if "lifecycle_evidence" in doc and lifecycle_validator is not None:
-                        try:
-                            lifecycle_validator.validate(doc["lifecycle_evidence"])
-                        except Exception as exc:
-                            errors.append(f"{rel(path, root)}: invalid lifecycle_evidence: {exc}")
+                    if "lifecycle_evidence" in doc:
+                        if lifecycle_validator is None:
+                            errors.append(f"{rel(path, root)}: lifecycle evidence schema is missing")
+                        else:
+                            try:
+                                lifecycle_validator.validate(doc["lifecycle_evidence"])
+                            except Exception as exc:
+                                errors.append(f"{rel(path, root)}: invalid lifecycle_evidence: {exc}")
                     key = doc["operation_id"]
                     if key in operations:
                         errors.append(f"{rel(path, root)}: duplicate operation_id {key}")
