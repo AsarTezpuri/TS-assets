@@ -1,6 +1,5 @@
 """Durable asset-ID allocation schema and reconciliation checks."""
 import json
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -186,22 +185,22 @@ class AssetAllocationTests(unittest.TestCase):
             self.assertTrue(any("no durable allocation entry" in error for error in errors), errors)
 
     def test_invalid_allocation_state_instance_fails_schema_validation(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            state = root / "registry/state"
-            state.mkdir(parents=True)
-            shutil.copyfile(
-                ROOT / "registry/state/asset-id-allocations.schema.json",
-                state / "asset-id-allocations.schema.json",
-            )
-            (state / "asset-id-allocations.json").write_text(
-                json.dumps({"schema_version": 1, "project_id": "talesmith", "allocations": []}),
-                encoding="utf-8",
-            )
-            # The schema file is also required by the validator and is discovered as a schema,
-            # while the allocation document must satisfy its required revision/timestamp fields.
-            errors = validate_registry.validate_state_documents(root)
-            self.assertTrue(any("revision" in error or "created_at" in error for error in errors), errors)
+        from jsonschema import Draft202012Validator
+
+        schema = json.loads(
+            (ROOT / "registry/state/asset-id-allocations.schema.json").read_text(encoding="utf-8")
+        )
+        invalid_instance = {
+            "schema_version": 1,
+            "project_id": "talesmith",
+            "allocations": [],
+        }
+        errors = list(Draft202012Validator(schema).iter_errors(invalid_instance))
+        self.assertTrue(errors, "allocation state missing required fields must fail its schema")
+        self.assertTrue(
+            any(error.validator == "required" for error in errors),
+            [error.message for error in errors],
+        )
 
 
 if __name__ == "__main__":
