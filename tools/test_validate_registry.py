@@ -90,6 +90,21 @@ def lifecycle_envelope(record: dict, status="remote_verified", transition="trash
     }
 
 
+
+def bulk_manifest_for(targets: list[dict], transition="trash_to_active") -> dict:
+    payload = {
+        "schema_version": 1, "manifest_id": "manifest-0001",
+        "project_id": "talesmith", "transition": transition,
+        "created_at": "2026-12-29T10:00:00+05:30",
+        "target_count": len(targets), "target_assets": sorted(targets, key=lambda x: x["asset_id"]),
+        "dependency_snapshot": [],
+    }
+    payload["manifest_digest"] = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return payload
+
+
 class RegistryValidationTests(unittest.TestCase):
     def test_all_schema_families_are_valid(self):
         self.assertEqual(validate_registry.validate_schema_documents(ROOT), [])
@@ -246,7 +261,7 @@ class RegistryValidationTests(unittest.TestCase):
             state.mkdir(parents=True)
             required = (
                 "assets", "previews", "registry/records", "registry/indexes",
-                "registry/state", "audit", "operations/envelopes",
+                "registry/state", "audit", "operations/envelopes", "operations/manifests",
             )
             for relative in required:
                 (root / relative).mkdir(parents=True, exist_ok=True)
@@ -526,6 +541,81 @@ class RegistryValidationTests(unittest.TestCase):
         del envelope["lifecycle_evidence"]
         with self.assertRaises(ValidationError):
             Draft202012Validator(schema).validate(envelope)
+
+
+    def test_bulk_manifest_digest_and_target_set_are_validated(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "operations/manifests").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/bulk-manifest.schema.json",
+                            root / "operations/schemas/bulk-manifest.schema.json")
+            manifest = bulk_manifest_for([
+                {"asset_id": "ts-th.fu.mo.ni-bg-img-2912.0001", "expected_revision": 2},
+                {"asset_id": "ts-th.fu.mo.ni-bg-img-2912.0002", "expected_revision": 5},
+            ])
+            (root / "operations/manifests/manifest-0001.json").write_text(json.dumps(manifest), encoding="utf-8")
+            errors, manifests = validate_registry.validate_bulk_manifests(root)
+            self.assertEqual(errors, [])
+            self.assertIn("manifest-0001", manifests)
+            manifest["target_assets"][0]["expected_revision"] = 99
+            (root / "operations/manifests/manifest-0001.json").write_text(json.dumps(manifest), encoding="utf-8")
+            errors, _ = validate_registry.validate_bulk_manifests(root)
+            self.assertTrue(any("manifest_digest does not match" in error for error in errors), errors)
+
+    def test_bulk_manifest_rejects_duplicate_target_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "operations/manifests").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/bulk-manifest.schema.json",
+                            root / "operations/schemas/bulk-manifest.schema.json")
+            targets = [{"asset_id": ASSET_ID, "expected_revision": 1}]
+            manifest = bulk_manifest_for(targets + targets)
+            (root / "operations/manifests/manifest-0001.json").write_text(json.dumps(manifest), encoding="utf-8")
+            errors, _ = validate_registry.validate_bulk_manifests(root)
+            self.assertTrue(any("duplicate Asset ID" in error for error in errors), errors)
+
+
+    def test_lifecycle_operation_is_bound_to_exact_frozen_manifest_entry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "operations/schemas").mkdir(parents=True)
+            (root / "operations/manifests").mkdir(parents=True)
+            (root / "registry/records/2026/12").mkdir(parents=True)
+            shutil.copyfile(ROOT / "operations/schemas/lifecycle-evidence.schema.json",
+                            root / "operations/schemas/lifecycle-evidence.schema.json")
+            record = record_for(root)
+            record["status"] = "trash"
+            (root / "registry/records/2026/12" / f"{record['asset_id']}.json").write_text(
+                json.dumps(record), encoding="utf-8"
+            )
+            manifest = bulk_manifest_for([
+                {"asset_id": record["asset_id"], "expected_revision": record["revision"]}
+            ])
+            (root / "operations/manifests/manifest-0001.json").write_text(
+                json.dumps(manifest), encoding="utf-8"
+            )
+            envelope = lifecycle_envelope(record)
+            envelope["lifecycle_evidence"]["bulk_manifest"] = {
+                "manifest_id": manifest["manifest_id"],
+                "manifest_digest": manifest["manifest_digest"],
+                "target_count": manifest["target_count"],
+                "target_asset_id": record["asset_id"],
+                "target_expected_revision": record["revision"],
+                "transition": manifest["transition"],
+            }
+            errors = validate_registry.validate_lifecycle_consistency(
+                root, {"project_id": "talesmith"}, {}, {envelope["operation_id"]: envelope},
+                {manifest["manifest_id"]: manifest},
+            )
+            self.assertEqual(errors, [])
+            envelope["lifecycle_evidence"]["bulk_manifest"]["target_expected_revision"] += 1
+            errors = validate_registry.validate_lifecycle_consistency(
+                root, {"project_id": "talesmith"}, {}, {envelope["operation_id"]: envelope},
+                {manifest["manifest_id"]: manifest},
+            )
+            self.assertTrue(any("bulk manifest binding revision does not match" in error for error in errors), errors)
 
     def test_duplicate_and_self_referential_dependencies_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
