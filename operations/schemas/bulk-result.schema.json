@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/operations/schemas/bulk-result.schema.json",
+  "$id": "https://github.com/TasavvurSmith/ResourceMason-TS/blob/main/operations/schemas/bulk-result.schema.json",
   "title": "Bulk Lifecycle Result",
   "description": "Mutable current orchestration snapshot for an immutable frozen bulk manifest; historical changes are preserved by audit evidence.",
   "type": "object",
