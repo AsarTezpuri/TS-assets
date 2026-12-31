@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/audit/schemas/audit-event.schema.json",
+  "$id": "https://github.com/TasavvurSmith/ResourceMason-TS/blob/main/audit/schemas/audit-event.schema.json",
   "title": "Audit Event",
-  "description": "Immutable, append-only event document written by pawn-storage. Registry records remain authoritative for current asset state.",
+  "description": "Immutable, append-only event document written by StorageMason-TS. Registry records remain authoritative for current asset state.",
   "type": "object",
   "additionalProperties": false,
   "required": [
