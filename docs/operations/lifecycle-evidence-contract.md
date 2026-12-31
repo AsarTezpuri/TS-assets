@@ -2,7 +2,7 @@
 
 **Status:** Approved normative project contract — 2026-12-29.
 **Approval basis:** The repository owner explicitly delegated the L1–L8 decisions to the assistant.
-**Scope:** TS-assets registry evidence consumed by pawn-storage. This approval authorizes contract implementation, schemas, validators, and tests only. It does not authorize production writes, remote provider calls, lifecycle operations, production initialisation, or TaleSmith integration.
+**Scope:** ResourceMason-TS registry evidence consumed by StorageMason-TS. This approval authorizes contract implementation, schemas, validators, and tests only. It does not authorize production writes, remote provider calls, lifecycle operations, production initialisation, or TaleSmith integration.
 
 ## L1 — Lifecycle transitions
 
@@ -16,7 +16,7 @@ Allowed transitions:
 ## L2 — Dependencies
 
 Dependency `kind` is a closed class: `blocking`, `informational`, or `external`.
-- A blocking reference must resolve to a TS-assets Asset ID. Any Active or Trash dependent blocks moving/deleting its referenced asset.
+- A blocking reference must resolve to a ResourceMason-TS Asset ID. Any Active or Trash dependent blocks moving/deleting its referenced asset.
 - Informational references never block lifecycle changes.
 - External references are not traversed locally and cannot prove that a local dependency is absent.
 - Unknown kinds and unresolved blocking references fail closed.
@@ -35,7 +35,7 @@ The authenticated creator identity in trusted project registration is the sole a
 
 For each original/preview object, evidence binds object role, source/destination where relevant, provider/repository identity, canonical object path, operation ID, Asset ID, verified size and SHA-256 for moves/restores, verification method/result/time, and a provider response reference without credentials.
 
-Authoritative absence requires an authenticated exact-object lookup using the provider's documented absence semantics, with access to the relevant namespace independently established. A generic 404 is insufficient where it can also mean hidden/unauthorised. Timeout, rate limit, permission error, transport failure, or malformed response is `unknown`, never `absent`. A delete request or acknowledgement alone is not proof of absence. Provider-specific proof belongs in the pawn-storage adapter; TS-assets stores the resulting evidence and classification.
+Authoritative absence requires an authenticated exact-object lookup using the provider's documented absence semantics, with access to the relevant namespace independently established. A generic 404 is insufficient where it can also mean hidden/unauthorised. Timeout, rate limit, permission error, transport failure, or malformed response is `unknown`, never `absent`. A delete request or acknowledgement alone is not proof of absence. Provider-specific proof belongs in the StorageMason-TS adapter; ResourceMason-TS stores the resulting evidence and classification.
 
 ## L5 — Original/preview synchronisation
 
@@ -70,7 +70,7 @@ Every mutation carries a stable unique operation ID, expected registry revision,
 
 ## L8 — Bulk and date-scoped operations
 
-Bulk/date-scoped operations are supported as orchestrations of independent per-asset operations, not as atomic transactions. The immutable frozen manifest is separate from a mutable bulk-result snapshot at `operations/bulk-results/{manifest_id}.json`; result revisions are guarded by pawn-storage and historical changes are preserved in audit evidence.
+Bulk/date-scoped operations are supported as orchestrations of independent per-asset operations, not as atomic transactions. The immutable frozen manifest is separate from a mutable bulk-result snapshot at `operations/bulk-results/{manifest_id}.json`; result revisions are guarded by StorageMason-TS and historical changes are preserved in audit evidence.
 - Freeze the complete target set and a full dependency-graph snapshot into a manifest containing Asset IDs, expected revisions, and a manifest digest before execution. Canonical digest input is the manifest JSON object excluding `manifest_digest`, UTF-8 encoded from JSON with lexicographically sorted object keys, no insignificant whitespace (`separators=(',', ':')`), Unicode preserved, and arrays kept in their specified canonical order. `target_assets` is sorted by Asset ID; `dependency_snapshot` is sorted by `(dependent_asset_id, reference_id, kind)`. SHA-256 of those bytes is `manifest_digest`.
 - Each asset has its own operation ID and outcome.
 - Permanent deletion still requires separate creator approval per asset/operation; no blanket bulk approval.
@@ -79,10 +79,10 @@ Bulk/date-scoped operations are supported as orchestrations of independent per-a
 
 ## Implementation ownership and safety boundary
 
-- **TS-assets:** project-specific schemas, persisted evidence shape, read-only validation, fixtures, and documentation.
-- **pawn-storage:** trusted creator authentication, provider adapters, remote execution, idempotency, compare-and-swap, recovery orchestration, and append-only writes.
-- **TaleSmith:** user-facing lifecycle requests; it must not bypass pawn-storage.
-- TS-assets validation can verify evidence structure and cross-document consistency, but cannot independently prove a provider claim is truthful.
+- **ResourceMason-TS:** project-specific schemas, persisted evidence shape, read-only validation, fixtures, and documentation.
+- **StorageMason-TS:** trusted creator authentication, provider adapters, remote execution, idempotency, compare-and-swap, recovery orchestration, and append-only writes.
+- **TaleSmith:** user-facing lifecycle requests; it must not bypass StorageMason-TS.
+- ResourceMason-TS validation can verify evidence structure and cross-document consistency, but cannot independently prove a provider claim is truthful.
 
 This contract does not create production records/assets, invoke providers, grant approval for any actual asset, or authorize production initialisation or TaleSmith integration.
 
