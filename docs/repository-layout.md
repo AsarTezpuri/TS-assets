@@ -1,15 +1,15 @@
-# TS-assets repository layout
+# ResourceMason-TS repository layout
 
 ## Purpose and ownership
 
-`TS-assets` is TaleSmith's project-specific asset repository. It owns TaleSmith's original stored assets, preview derivatives, authoritative registry records, project-specific registry state, and audit history.
+`ResourceMason-TS` is TaleSmith's project-specific asset repository. It owns TaleSmith's original stored assets, preview derivatives, authoritative registry records, project-specific registry state, and audit history.
 
-The reusable storage engine, validation logic, GitHub operations, quota enforcement, and workflow implementation belong in `pawn-storage`. This repository must not become a second copy of the engine.
+The reusable storage engine, validation logic, GitHub operations, quota enforcement, and workflow implementation belong in `StorageMason-TS`. This repository must not become a second copy of the engine.
 
 ## Logical directory structure
 
 ```text
-TS-assets/
+ResourceMason-TS/
 ├── .github/
 │   └── workflows/
 ├── assets/
@@ -60,14 +60,14 @@ These are logical paths, not a requirement to pre-create every directory. Date-s
 
 - A committed registry record is the authoritative metadata for one asset.
 - Search indexes are disposable projections and must be rebuildable from authoritative records.
-- Project configuration and durable serial/allocation state belong to this repository; generic allocation and validation algorithms belong to `pawn-storage`.
+- Project configuration and durable serial/allocation state belong to this repository; generic allocation and validation algorithms belong to `StorageMason-TS`.
 - Audit entries record operations and reconciliation outcomes. They must not be treated as substitutes for the current registry record.
 - A file is not considered fully registered merely because its bytes exist in `assets/`; the engine's validated commit workflow must verify the file and registry state.
 - Uncertain or partially completed remote writes must be marked for reconciliation by the engine rather than silently presented as successful.
 
 ## Quota implications
 
-The logical project quota is tracked by `pawn-storage`, using verified repository contents and registry state. Active originals, Trash-held assets, and stored previews count toward TaleSmith's logical quota. Permanently deleted assets stop counting only after remote removal has been verified. Derived indexes and Git history are not counted as logical asset bytes; physical repository size remains a separate health metric.
+The logical project quota is tracked by `StorageMason-TS`, using verified repository contents and registry state. Active originals, Trash-held assets, and stored previews count toward TaleSmith's logical quota. Permanently deleted assets stop counting only after remote removal has been verified. Derived indexes and Git history are not counted as logical asset bytes; physical repository size remains a separate health metric.
 
 ## Deliberately not included in this baseline
 
@@ -85,7 +85,7 @@ The schema is version 1 and rejects unknown top-level and quota-policy fields.
 It describes the persisted identity, repository mapping, required paths,
 integer-byte quota, timezone, enabled code catalogues, lifecycle status, and
 timestamps. Runtime validation and serialization remain in the reusable
-`pawn-storage` package. The schema is a document contract, not a second
+`StorageMason-TS` package. The schema is a document contract, not a second
 implementation of storage behavior.
 
 
@@ -95,17 +95,17 @@ repository-relative path constraint. The registry validator additionally
 checks IANA timezone validity, timestamp chronology, Asset ID cross-field
 consistency, and upload-date conversion. Generic runtime models, guarded
 allocation, branch operations, and mutation invariants remain the
-responsibility of `pawn-storage`.
+responsibility of `StorageMason-TS`.
 
 
 ## Asset record document contract
 
 The canonical schema-version-1 asset record contract is defined by
 [registry/schemas/asset-record.schema.json](../registry/schemas/asset-record.schema.json).
-It mirrors the strict field set and nested structures of pawn-storage's
+It mirrors the strict field set and nested structures of StorageMason-TS's
 AssetRecord model. Every field emitted by the runtime serializer is required;
 unknown top-level and nested fields are rejected. The schema is a static
-document contract only: runtime/domain validation remains in pawn-storage.
+document contract only: runtime/domain validation remains in StorageMason-TS.
 
 The schema describes asset identity, project/scope, purpose and file type,
 source/stored filenames, MIME type, extension, integer byte size, SHA-256,
@@ -124,7 +124,7 @@ Each event is a separate immutable document partitioned by the UTC event
 timestamp under `audit/YYYY/MM/<event-id>.json`. The event identifies its
 project, type, actor, operation, outcome, summary and evidence references.
 
-The reusable `pawn-storage` store creates event documents without an update
+The reusable `StorageMason-TS` store creates event documents without an update
 path. A repeated event ID is accepted only when the existing document matches
 the attempted event exactly; a content mismatch is an ID collision requiring
 review. Audit history is append-oriented and is not a substitute for current
@@ -159,7 +159,7 @@ reserved serial is never reused; failed operations may leave gaps, and the
 high-water mark may therefore exceed the serials visible in current records.
 
 The generic allocation and guarded persistence algorithm remains in
-`pawn-storage`. TS-assets stores the project-specific allocation state. No
+`StorageMason-TS`. ResourceMason-TS stores the project-specific allocation state. No
 allocation document or production counters are initialized by this schema.
 
 
