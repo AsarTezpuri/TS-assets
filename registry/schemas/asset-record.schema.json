@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/registry/schemas/asset-record.schema.json",
+  "$id": "https://github.com/TasavvurSmith/ResourceMason-TS/blob/main/registry/schemas/asset-record.schema.json",
   "title": "Asset Record",
-  "description": "Canonical schema-version-1 asset registry record. Runtime validation and operations remain in pawn-storage.",
+  "description": "Canonical schema-version-1 asset registry record. Runtime validation and operations remain in StorageMason-TS.",
   "type": "object",
   "additionalProperties": false,
   "required": [
