@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Read-only validation of the TS-assets project repository snapshot.
+"""Read-only validation of the ResourceMason-TS project repository snapshot.
 
-Runtime storage mutations and remote-provider operations belong to pawn-storage.
+Runtime storage mutations and remote-provider operations belong to StorageMason-TS.
 This validator only inspects committed schemas, metadata, evidence and binaries.
 """
 from __future__ import annotations
@@ -391,7 +391,7 @@ def validate_registration_invariants(root: Path = ROOT) -> tuple[list[str], dict
         return [f"{rel(path, root)}: project registration must be an object"], None
     expected = {
         "project_id": "talesmith", "project_code": "ts",
-        "repository_owner": "AsarTezpuri", "repository_name": "TS-assets",
+        "repository_owner": "TasavvurSmith", "repository_name": "ResourceMason-TS",
         "default_branch": "main",
     }
     for key, value in expected.items():
@@ -1018,15 +1018,15 @@ def main() -> int:
     warnings += consistency_warnings
     errors += binary_errors
     if warnings:
-        print("TS-assets validation warnings (review/reconciliation required where applicable):")
+        print("ResourceMason-TS validation warnings (review/reconciliation required where applicable):")
         for warning in warnings:
             print(f" - {warning}")
     if errors:
-        print("TS-assets validation failed:")
+        print("ResourceMason-TS validation failed:")
         for error in errors:
             print(f" - {error}")
         return 1
-    print("TS-assets schemas, records, state, evidence, paths and binary inventory are valid.")
+    print("ResourceMason-TS schemas, records, state, evidence, paths and binary inventory are valid.")
     if registration is None:
         print("Project registration is intentionally uninitialised; no production state was created.")
     return 0
