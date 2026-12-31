@@ -1,7 +1,7 @@
 # Lifecycle Evidence Contract — Proposal for Approval
 
 **Status:** Proposal only — not an approved contract and not enforced by schemas or validators.
-**Scope:** TS-assets registry evidence consumed by pawn-storage. This document does not authorize production writes, remote provider calls, or lifecycle operations.
+**Scope:** ResourceMason-TS registry evidence consumed by StorageMason-TS. This document does not authorize production writes, remote provider calls, or lifecycle operations.
 
 ## 1. Existing approved constraints (not new decisions)
 
@@ -40,7 +40,7 @@ Proposed rules:
 1. Each dependency kind must be classified as one of:
    - **blocking** — the referenced object must remain available; moving/deleting the target is blocked while a live dependent exists;
    - **informational** — retained for discovery/context but does not block lifecycle operations;
-   - **external** — reference is outside TS-assets and cannot be resolved by the local asset graph.
+   - **external** — reference is outside ResourceMason-TS and cannot be resolved by the local asset graph.
 2. Only blocking dependencies participate in delete/move blocking.
 3. Missing references for blocking dependencies fail closed and require reconciliation; missing informational/external references do not automatically block.
 4. Dependency traversal must detect cycles and produce a deterministic affected-asset set.
@@ -121,7 +121,7 @@ Proposed engine-facing requirements:
 - A conflicting operation or uncertain remote result blocks subsequent lifecycle mutations for the affected asset until reconciled.
 - Evidence and tombstones are retained; IDs are never recycled.
 
-**Decision L7:** Confirm the required conflict behaviour and operation idempotency contract. Implementation belongs primarily in pawn-storage; TS-assets validates persisted evidence.
+**Decision L7:** Confirm the required conflict behaviour and operation idempotency contract. Implementation belongs primarily in StorageMason-TS; ResourceMason-TS validates persisted evidence.
 
 ## 9. Bulk and date-scoped operations
 
