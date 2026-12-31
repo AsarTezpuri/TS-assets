@@ -1,4 +1,4 @@
-# TS-assets consistency and reconciliation contract
+# ResourceMason-TS consistency and reconciliation contract
 
 **Status:** Operational contract baseline; production state remains uninitialized.
 
@@ -117,7 +117,7 @@ revisions, and original/preview synchronisation. Frozen bulk manifests are
 validated by canonical digest and exact target/revision binding; bulk-result
 snapshots are reconciled against the full manifest target set and per-asset
 operation outcomes. Provider authenticity and runtime mutation remain the
-pawn-storage adapter's responsibility.
+StorageMason-TS adapter's responsibility.
 
 ## Canonical path reconciliation
 
