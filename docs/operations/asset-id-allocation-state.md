@@ -37,7 +37,7 @@ The high-water mark advances when a serial is durably reserved, before the binar
 - Every registered asset record must have a matching allocation scope.
 - Allocation state may contain a higher serial than the highest surviving record because failed or abandoned operations can consume serials.
 
-The generic reservation algorithm, compare-and-swap persistence and mutation coordination belong to `pawn-storage`. TS-assets owns the project-specific allocation document and schema.
+The generic reservation algorithm, compare-and-swap persistence and mutation coordination belong to `StorageMason-TS`. ResourceMason-TS owns the project-specific allocation document and schema.
 
 ## Reconciliation and concurrency
 
