@@ -9,8 +9,8 @@ must identify:
 
 - project ID: `talesmith`;
 - project code: `ts`;
-- repository owner: `AsarTezpuri`;
-- repository name: `TS-assets`;
+- repository owner: `TasavvurSmith`;
+- repository name: `ResourceMason-TS`;
 - default branch: `main`.
 
 A copied registration document from another project or repository is rejected.
