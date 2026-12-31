@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/operations/schemas/lifecycle-evidence.schema.json",
+  "$id": "https://github.com/TasavvurSmith/ResourceMason-TS/blob/main/operations/schemas/lifecycle-evidence.schema.json",
   "title": "Lifecycle Operation Evidence",
-  "description": "Project-specific immutable evidence bound to one lifecycle operation. Provider execution and identity authentication are performed by pawn-storage.",
+  "description": "Project-specific immutable evidence bound to one lifecycle operation. Provider execution and identity authentication are performed by StorageMason-TS.",
   "type": "object",
   "additionalProperties": false,
   "required": [
