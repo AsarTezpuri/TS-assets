@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/registry/state/asset-id-allocations.schema.json",
+  "$id": "https://github.com/TasavvurSmith/ResourceMason-TS/blob/main/registry/state/asset-id-allocations.schema.json",
   "title": "Asset ID Allocation State",
-  "description": "Canonical durable high-water marks for Asset ID serial allocation. This is project state; pawn-storage owns the generic allocation algorithm and guarded persistence workflow.",
+  "description": "Canonical durable high-water marks for Asset ID serial allocation. This is project state; StorageMason-TS owns the generic allocation algorithm and guarded persistence workflow.",
   "type": "object",
   "additionalProperties": false,
   "required": [
