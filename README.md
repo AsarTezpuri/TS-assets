@@ -1,4 +1,4 @@
-# TS-assets
+# ResourceMason-TS
 
 TaleSmith project assets and authoritative asset registry.
 
@@ -9,7 +9,7 @@ See [docs/repository-layout.md](docs/repository-layout.md) for the directory str
 ## Ownership boundary
 
 - This repository contains TaleSmith-specific assets and project data.
-- The reusable storage engine and its implementation live in [pawn-storage](https://github.com/AsarTezpuri/pawn-storage).
+- The reusable storage engine and its implementation live in [StorageMason-TS](https://github.com/TasavvurSmith/StorageMason-TS).
 - No production assets, project configuration, or registry records have been initialized yet.
 
 ## Operational validation
@@ -22,20 +22,20 @@ storage-engine initialization workflow is approved and implemented.
 
 ---
 
-# Approved TS-assets operating contract
+# Approved ResourceMason-TS operating contract
 
 ## Purpose and ownership
 
-TS-assets is the project-specific asset and delivery repository used by HyperAutomation-TS. It stores generated source assets, previews/derivatives, final MP4 deliverables, authoritative asset records, registry indexes/state, and the operation/audit evidence needed to trace them. It is not the reusable storage engine; generic storage behaviour belongs to [pawn-storage](https://github.com/TasavvurSmith/pawn-storage).
+ResourceMason-TS is the project-specific asset and delivery repository used by HyperAutomation-TS. It stores generated source assets, previews/derivatives, final MP4 deliverables, authoritative asset records, registry indexes/state, and the operation/audit evidence needed to trace them. It is not the reusable storage engine; generic storage behaviour belongs to [StorageMason-TS](https://github.com/TasavvurSmith/StorageMason-TS).
 
 ## Automatic asset population
 
 Users should not manually upload or curate production assets. The intended workflow is:
 
 1. User submits a story and polls/production choices in ChatGPT.
-2. HyperAutomation-TS checks capacity through pawn-storage before starting the pipeline.
-3. The pipeline generates assets and stores them directly in TS-assets with registry records.
-4. The pipeline stores the final MP4 in TS-assets as well.
+2. HyperAutomation-TS checks capacity through StorageMason-TS before starting the pipeline.
+3. The pipeline generates assets and stores them directly in ResourceMason-TS with registry records.
+4. The pipeline stores the final MP4 in ResourceMason-TS as well.
 5. If the MP4 is rejected, ChatGPT asks the pipeline to retrieve and reuse the existing registered assets for another render. Unchanged assets are not generated again or duplicated.
 
 ChatGPT controls the workflow through authorized pipeline requests. It does not receive direct repository-level deletion access and cannot bypass the storage engine.
@@ -48,7 +48,7 @@ The project storage ceiling is **800 MB (800,000,000 bytes)**.
 - At 750 MB: second warning.
 - At 800 MB: new asset writes are blocked and the production pipeline is locked before generation/rendering begins.
 
-The engine must also reserve enough capacity for the estimated assets, previews, metadata and final MP4 before admitting a run. Usage below 800 MB is not sufficient by itself if the estimated output will not fit. Capacity is measured and enforced by pawn-storage; TS-assets holds the project inventory and authoritative records.
+The engine must also reserve enough capacity for the estimated assets, previews, metadata and final MP4 before admitting a run. Usage below 800 MB is not sufficient by itself if the estimated output will not fit. Capacity is measured and enforced by StorageMason-TS; ResourceMason-TS holds the project inventory and authoritative records.
 
 ## Permanent cleanup — exactly two paths
 
@@ -89,9 +89,9 @@ The detailed historical approved plan, checklist, implementation review and mile
 
 > Historical reference preserved from the former `plans` file. The current approved operating contract above takes precedence wherever older text conflicts with it.
 
-# TS-assets — Approved Plan & Completion Checklist
+# ResourceMason-TS — Approved Plan & Completion Checklist
 
-**Repository:** `AsarTezpuri/TS-assets`  
+**Repository:** `TasavvurSmith/ResourceMason-TS`  
 **Purpose:** TaleSmith-specific asset repository, authoritative metadata/registry, and evidence store.  
 **Status basis:** Historical merged milestones are recorded separately from the current implementation review. A merged PR or green CI run does not, by itself, prove that every requirement in the approved checkpoint is implemented.
 
@@ -99,18 +99,18 @@ The detailed historical approved plan, checklist, implementation review and mile
 
 ## 0. Current progress snapshot — 2026-12-29
 
-**Estimated overall TS-assets delivery: 90% complete.** This is a milestone/scope estimate, not a line-of-code metric. It includes the TS-assets repository foundation plus the remaining production-readiness and TaleSmith integration gates. The read-only TS-assets repository foundation itself is **100% complete**.
+**Estimated overall ResourceMason-TS delivery: 90% complete.** This is a milestone/scope estimate, not a line-of-code metric. It includes the ResourceMason-TS repository foundation plus the remaining production-readiness and TaleSmith integration gates. The read-only ResourceMason-TS repository foundation itself is **100% complete**.
 
 | Workstream | Completion | Evidence / remaining boundary |
 |---|---:|---|
 | Repository structure, schemas, registry contracts | 100% | Eight schema documents parse; required roots and layout are validated. |
-| Asset identity, allocation-state validation, binary inventory and integrity | 100% | Read-only validators and positive/negative fixtures are in place; runtime serial issuance remains in pawn-storage. |
-| Lifecycle, dependency, bulk-manifest and audit evidence validation | 100% | Read-only evidence and cross-document checks are implemented; runtime execution/authenticity remains in pawn-storage. |
+| Asset identity, allocation-state validation, binary inventory and integrity | 100% | Read-only validators and positive/negative fixtures are in place; runtime serial issuance remains in StorageMason-TS. |
+| Lifecycle, dependency, bulk-manifest and audit evidence validation | 100% | Read-only evidence and cross-document checks are implemented; runtime execution/authenticity remains in StorageMason-TS. |
 | Documentation and repository consistency review | 100% | PR #20 merged; layout workflow passed on its branch head. |
 | Production project registration / initial state | 0% | Intentionally uninitialised; requires its separate approval and runtime gate. |
 | TaleSmith end-to-end integration | 0% | Separate integration milestone; not part of the read-only repository foundation. |
 
-The 90% overall figure is a rounded planning estimate: all repository-foundation work is complete, while production initialisation and application integration remain deliberately gated. It must not be read as “90% of production runtime is implemented”; runtime enforcement is owned by pawn-storage and is tracked separately.
+The 90% overall figure is a rounded planning estimate: all repository-foundation work is complete, while production initialisation and application integration remain deliberately gated. It must not be read as “90% of production runtime is implemented”; runtime enforcement is owned by StorageMason-TS and is tracked separately.
 
 **Latest main commit:** `e33eef94347600e00746a0258f29cdad796b9b734f201dcd394adb5caa6218b7` (PR #20). The PR-head layout validation passed. The main-branch layout workflow triggered after merge and was queued at the time of this update; confirm its final result before treating main-head CI as fully green.
 
@@ -120,7 +120,7 @@ The 90% overall figure is a rounded planning estimate: all repository-foundation
 
 ## 1. Approved architecture and boundaries
 
-### TS-assets owns
+### ResourceMason-TS owns
 - Actual TaleSmith assets and their previews.
 - Authoritative asset records and registry schemas.
 - Project registration and durable asset-ID allocation state.
@@ -128,7 +128,7 @@ The 90% overall figure is a rounded planning estimate: all repository-foundation
 - Audit events and operation envelopes/evidence.
 - Project-specific validation, reconciliation, and documentation.
 
-### pawn-storage owns
+### StorageMason-TS owns
 - Reusable, project-agnostic storage engine and storage contracts.
 - Generic allocation and guarded mutation mechanisms.
 - Quota enforcement and storage-operation orchestration.
@@ -136,9 +136,9 @@ The 90% overall figure is a rounded planning estimate: all repository-foundation
 
 ### TaleSmith owns
 - Application-level workflows and user-facing behaviour.
-- Integration with the reusable pawn-storage engine and TS-assets project data.
+- Integration with the reusable StorageMason-TS engine and ResourceMason-TS project data.
 
-**Boundary rule:** Do not move TaleSmith-specific production data or assumptions into the reusable pawn-storage engine. Do not turn TS-assets into a generic engine repository.
+**Boundary rule:** Do not move TaleSmith-specific production data or assumptions into the reusable StorageMason-TS engine. Do not turn ResourceMason-TS into a generic engine repository.
 
 ---
 
@@ -190,7 +190,7 @@ Legend:
 
 ### Project registration
 - [x] Loop 004 — Registration schema validation; PR #7 merged.
-- [x] Correct stale repository-owner references using verified repository metadata (`AsarTezpuri/TS-assets`).
+- [x] Correct stale repository-owner references using verified repository metadata (`TasavvurSmith/ResourceMason-TS`).
 - [x] Validate any present project-registration state document against its schema and enforce the approved invariants; the production registration remains intentionally absent.
 - [x] Enforce required paths, project identity/code, timezone, catalogue, chronology, and quota constraints when a registration document is present.
 
@@ -198,7 +198,7 @@ Legend:
 - [x] Canonical Asset ID format and upload-date semantics approved.
 - [x] Durable allocation/high-water-mark approach approved.
 - [x] Verify that nested, date-sharded records are discovered and checked.
-- [x] Enforce duplicate IDs/path claims, allocation-scope matching, positive serials, and durable high-water coverage; the serial issuance/no-reuse mutation remains a pawn-storage responsibility.
+- [x] Enforce duplicate IDs/path claims, allocation-scope matching, positive serials, and durable high-water coverage; the serial issuance/no-reuse mutation remains a StorageMason-TS responsibility.
 - [x] Verify timezone-aware upload timestamps, local-date conversion, DDMM consistency, and record chronology.
 
 ### Binary inventory, quota, and integrity
@@ -212,11 +212,11 @@ Legend:
 
 ### Lifecycle and dependency consistency
 - [x] Lifecycle/dependency milestone recorded as merged in PR #8; dependent-blocking enforcement was completed in PR #11. PR #18 was a stale duplicate and was closed without merging.
-- [x] Revalidate Active, Trash, and Permanently Deleted transition evidence and state consistency in the read-only TS-assets validator. Runtime execution, provider-authenticated object movement/deletion, and recovery remain pawn-storage responsibilities.
-- [x] Validate the approved transition table, original/preview synchronisation, operation-bound dependency blockers for every lifecycle transition, and incomplete/partial remote outcomes in read-only evidence validation (PRs #9 and #11; registry CI passed). Runtime movement/restoration/deletion remains a pawn-storage responsibility.
+- [x] Revalidate Active, Trash, and Permanently Deleted transition evidence and state consistency in the read-only ResourceMason-TS validator. Runtime execution, provider-authenticated object movement/deletion, and recovery remain StorageMason-TS responsibilities.
+- [x] Validate the approved transition table, original/preview synchronisation, operation-bound dependency blockers for every lifecycle transition, and incomplete/partial remote outcomes in read-only evidence validation (PRs #9 and #11; registry CI passed). Runtime movement/restoration/deletion remains a StorageMason-TS responsibility.
 - [x] Verify preview-size and SHA-256 reconciliation against the actual preview binary.
-- [x] Require explicit registered-creator approval and `absent_verified` evidence for every stored object before a permanent-deletion operation can pass TS-assets evidence validation. Provider-authenticated proof of actual remote absence remains a pawn-storage adapter responsibility.
-- [x] Preserve the permanently-deleted registry tombstone and keep issued IDs non-reusable as the approved contract; durable serial issuance/no-reuse mutation remains a pawn-storage responsibility.
+- [x] Require explicit registered-creator approval and `absent_verified` evidence for every stored object before a permanent-deletion operation can pass ResourceMason-TS evidence validation. Provider-authenticated proof of actual remote absence remains a StorageMason-TS adapter responsibility.
+- [x] Preserve the permanently-deleted registry tombstone and keep issued IDs non-reusable as the approved contract; durable serial issuance/no-reuse mutation remains a StorageMason-TS responsibility.
 
 ### Lifecycle evidence-contract approval gate
 
@@ -227,10 +227,10 @@ Legend:
 - [x] L8 frozen manifest schema, canonical SHA-256 digest, sorted unique target set, dependency snapshot, and per-asset operation binding (PR #10 merged; registry and layout CI passed).
 - [x] Active and Trash blocking dependents block every lifecycle transition (PR #11 merged; registry CI passed).
 - [x] Validate a separate bulk-result snapshot against the exact manifest target set and each per-asset operation; derive aggregate success/partial/failure without claiming atomicity (PR #13 merged; registry and layout CI passed).
-- [ ] Implement pawn-storage runtime enforcement: authenticated creator approval, provider-specific remote proof, compare-and-swap, idempotency, recovery, and append-only audit writes.
+- [ ] Implement StorageMason-TS runtime enforcement: authenticated creator approval, provider-specific remote proof, compare-and-swap, idempotency, recovery, and append-only audit writes.
 - [ ] Keep production initialisation and TaleSmith integration behind their separate explicit gates.
 
-**Boundary:** TS-assets validates persisted evidence structure and cross-document consistency. It cannot independently authenticate an actor or prove that a remote provider's absence claim is truthful. Existing validators do not execute lifecycle operations or mutate production state.
+**Boundary:** ResourceMason-TS validates persisted evidence structure and cross-document consistency. It cannot independently authenticate an actor or prove that a remote provider's absence claim is truthful. Existing validators do not execute lifecycle operations or mutate production state.
 
 ### Registry, operation, and audit consistency
 - [x] Loop 010 — Registry/operation/audit consistency milestone recorded as merged.
@@ -241,7 +241,7 @@ Legend:
 - [x] Keep validation read-only; no registry rollback or mutation is performed.
 
 ### Remaining validation and delivery gates
-- [x] Complete TS-assets read-only lifecycle evidence validation for dependency rules, allowed transitions, creator approval binding, original/preview synchronisation, remote-proof classification, and frozen manifest binding.
+- [x] Complete ResourceMason-TS read-only lifecycle evidence validation for dependency rules, allowed transitions, creator approval binding, original/preview synchronisation, remote-proof classification, and frozen manifest binding.
 - [x] Complete whole-manifest operation-set and aggregate-outcome reconciliation with per-asset operation binding and success/partial/failure aggregation (PR #13 merged; registry and layout CI passed).
 - [x] Require a non-empty immutable lifecycle operation reason, included in the request fingerprint, to prevent replay with altered intent (PR #17 merged; main-branch registry validation passed on the subsequent main commit).
 - [x] Complete repository-root, managed metadata-tree, schema, registry/state/evidence, lifecycle/bulk, binary, path, allocation, and CI integrity checks (PR #15 merged; registry CI passed).
@@ -251,7 +251,7 @@ Legend:
 - [x] Run all current positive and negative tests and inspect actual registry/layout CI logs, including lifecycle/dependency/bulk-manifest fixtures.
 - [ ] Only after the above gates pass, consider controlled production initialisation.
 - [ ] Keep production assets, production registry records, provider calls, and TaleSmith integration disabled until their explicit later gates are approved.
-- [ ] Perform TaleSmith/pawn-storage end-to-end integration as a separate milestone.
+- [ ] Perform TaleSmith/StorageMason-TS end-to-end integration as a separate milestone.
 
 **Historical-loop note:** Exact individual titles for every one of Loops 001–003 and the precise numbering of some intervening identity/allocation work were not established in the available checkpoint record. This plan deliberately does not invent missing loop numbers or titles.
 
@@ -265,7 +265,7 @@ This section records the current review findings. “Correction needed” means 
 
 - [x] `README.md` — relevant and retained.
   - [x] Align its operational summary with the read-only validation scope.
-  - [x] Keep the TS-assets / pawn-storage / TaleSmith ownership boundary explicit.
+  - [x] Keep the ResourceMason-TS / StorageMason-TS / TaleSmith ownership boundary explicit.
 
 - [x] `docs/repository-layout.md` — relevant and retained.
   - [x] Ensure the described paths and nesting match the actual repository layout and validator behaviour; PR #20 aligned the diagram with the actual `operations/`, `tools/`, schema, and workflow roots.
@@ -278,7 +278,7 @@ This section records the current review findings. “Correction needed” means 
 
 - [x] `docs/operations/audit-operation-consistency.md` — relevant and retained.
   - [x] Implement and test document-layer identity checks, audit-gap/orphan classification, globally unique event IDs, and distinct audit checkpoint handling.
-  - [x] Validate lifecycle transition/status/revision consistency, creator-approval binding, object evidence, and remote-absence classification; provider authenticity remains pawn-storage responsibility.
+  - [x] Validate lifecycle transition/status/revision consistency, creator-approval binding, object evidence, and remote-absence classification; provider authenticity remains StorageMason-TS responsibility.
 
 - [x] `docs/operations/binary-inventory-validation.md` — relevant and retained.
   - [x] Align primary/preview size and SHA-256 claims with the validator and asset-record schema.
@@ -287,11 +287,11 @@ This section records the current review findings. “Correction needed” means 
   - [x] Implement canonical asset, preview, record, audit, and operation paths plus timezone-aware upload-date validation.
 
 - [x] `docs/operations/project-registration-validation.md` — relevant and retained.
-  - [x] Replace stale owner references with verified `AsarTezpuri` repository identity.
+  - [x] Replace stale owner references with verified `TasavvurSmith` repository identity.
   - [x] Implement project identity, required-path, timezone, chronology, catalogue, and quota invariants for any present registration document.
 
 - [x] `docs/operations/reconciliation.md` — relevant and retained.
-  - [x] Validate allowed lifecycle transitions, creator-approval binding, original/preview synchronisation, remote-absence evidence classification, blocking dependency semantics, and frozen bulk-manifest/result reconciliation. Provider authentication and actual remote operations remain pawn-storage responsibilities.
+  - [x] Validate allowed lifecycle transitions, creator-approval binding, original/preview synchronisation, remote-absence evidence classification, blocking dependency semantics, and frozen bulk-manifest/result reconciliation. Provider authentication and actual remote operations remain StorageMason-TS responsibilities.
 
 ### Schemas — retain and validate
 
@@ -335,7 +335,7 @@ This section records the current review findings. “Correction needed” means 
 
 - [x] `tools/test_asset_allocation.py` — relevant; retain and strengthen.
   - [x] Test durable allocation high-water marks and permit gaps above the highest registered serial.
-  - [x] Add allocation-state negative fixtures for duplicate scopes, timezone/chronology errors, missing registration, project-identity mismatch, missing scope coverage, and invalid state instances; actual serial issuance/no-reuse mutation remains a pawn-storage engine responsibility. PR #5 merged; latest-head CI passed.
+  - [x] Add allocation-state negative fixtures for duplicate scopes, timezone/chronology errors, missing registration, project-identity mismatch, missing scope coverage, and invalid state instances; actual serial issuance/no-reuse mutation remains a StorageMason-TS engine responsibility. PR #5 merged; latest-head CI passed.
 
 - [x] `tools/test_path_layout.py` — relevant; retain and strengthen.
   - [x] Cover unsafe paths and parent-symlink escape; canonical date-sharded record paths are exercised in registry-validator fixtures.
@@ -375,7 +375,7 @@ These placeholders preserve the approved structure. They do not represent produc
 5. **CI enforcement:** ensure workflows execute the complete test and validation suite; inspect failure logs and rerun after fixes.
 6. **Checkpoint sign-off:** mark each requirement complete only when implementation and test evidence support it.
 7. **Controlled production initialisation:** separate approval gate; do not fabricate production assets or state.
-8. **Application integration:** separate TaleSmith/pawn-storage integration and end-to-end validation gate.
+8. **Application integration:** separate TaleSmith/StorageMason-TS integration and end-to-end validation gate.
 
 ---
 
