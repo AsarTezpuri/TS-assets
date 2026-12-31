@@ -1,4 +1,4 @@
-"""Positive and negative tests for the TS-assets read-only validator."""
+"""Positive and negative tests for the ResourceMason-TS read-only validator."""
 import hashlib
 import json
 import shutil
@@ -282,7 +282,7 @@ class RegistryValidationTests(unittest.TestCase):
                 "project_id": "talesmith",
                 "project_code": "ts",
                 "repository_owner": "wrong-owner",
-                "repository_name": "TS-assets",
+                "repository_name": "ResourceMason-TS",
                 "default_branch": "main",
                 "required_paths": list(required),
                 "quota_policy": {
