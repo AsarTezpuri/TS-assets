@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/AsarTezpuri/TS-assets/blob/main/operations/schemas/bulk-manifest.schema.json",
+  "$id": "https://github.com/TasavvurSmith/ResourceMason-TS/blob/main/operations/schemas/bulk-manifest.schema.json",
   "title": "Bulk Lifecycle Manifest",
   "description": "Frozen target and complete dependency-graph snapshot for a bulk/date-scoped lifecycle operation.",
   "type": "object",
