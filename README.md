@@ -1,70 +1,71 @@
 # ResourceMason-TS
 
-TaleSmith project assets and authoritative asset registry.
+**ResourceMason-TS is TaleSmith's permanent repository for generated images and user-approved final MP4 videos.**
 
-## Repository layout
+Its storage capacity is limited to **800 MB (800,000,000 bytes)**. The repository is intentionally narrow: it stores images used by the video pipeline and final approved MP4 deliverables. It is not a general-purpose asset bucket, a temporary render workspace, or an audio repository.
 
-See [docs/repository-layout.md](docs/repository-layout.md) for the directory structure, data ownership boundaries, sharding rules, registry responsibilities, and project-registration document contract.
+## 1. Role in the TaleSmith pipeline
 
-## Ownership boundary
+The intended production flow is:
 
-- This repository contains TaleSmith-specific assets and project data.
-- The reusable storage engine and its implementation live in [StorageMason-TS](https://github.com/TasavvurSmith/StorageMason-TS).
-- No production assets, project configuration, or registry records have been initialized yet.
+1. **HATS Director** interprets the story and production decisions, then issues instructions for the required image and audio generation.
+2. **Image generation** produces the story visuals. The generated images are registered and stored in ResourceMason-TS.
+3. **StereoMason** — SpeechMason-TS, SfxMason-TS, and BgmMason-TS — generates video-specific speech, sound effects, and background music from the Director's instructions.
+4. **Temporary working storage** holds generated audio and intermediate working files only for the active production/render workflow. StereoMason does not require a separate permanent storage repository.
+5. **VideoMason-TS (VMTS)** receives the images from ResourceMason-TS and the temporary audio assets from StereoMason. VMTS applies the requested edits, synchronises and assembles the material, performs video processing, and exports the final MP4.
+6. The final MP4 is submitted for **user approval**. Once approved, the final MP4 is stored in ResourceMason-TS and temporary working assets are cleared.
 
-## Operational validation
+If a render is rejected, the pipeline may reuse the already-registered images and regenerate or revise only the required temporary audio/render work. It must not create duplicate image records for unchanged images.
 
-Read-only registry, audit, operation, Asset ID, timezone, canonical paths, and binary integrity
-checks, including project registration and durable serial allocation, are documented under [docs/operations](docs/operations/). Production
-registration and asset records remain uninitialized until the trusted
-storage-engine initialization workflow is approved and implemented.
+## 2. What ResourceMason-TS stores
 
+### Permanent assets
 
----
+- Generated story images intended for the production.
+- Final MP4 videos that have received user approval.
+- The metadata, registry records, integrity information, and audit evidence required to identify and trace those stored files.
 
-# Approved ResourceMason-TS operating contract
+### Explicitly out of scope
 
-## Purpose and ownership
+- Speech, voice tracks, sound effects, and background music.
+- Audio model weights or downloaded audio-generation models.
+- Temporary audio, intermediate renders, conversion files, scratch files, and unapproved MP4 exports.
+- A separate StereoMason storage system or permanent StereoMason asset library.
+- Generic storage-engine functionality.
 
-ResourceMason-TS is the project-specific asset and delivery repository used by HyperAutomation-TS. It stores generated source assets, previews/derivatives, final MP4 deliverables, authoritative asset records, registry indexes/state, and the operation/audit evidence needed to trace them. It is not the reusable storage engine; generic storage behaviour belongs to [StorageMason-TS](https://github.com/TasavvurSmith/StorageMason-TS).
+Temporary production files belong in bounded working storage used by the active pipeline. They are not to be retained in ResourceMason-TS. After the user approves the final output and the approved MP4 has been safely stored, temporary working assets must be cleaned up. Cleanup must not remove the registered source images or the approved final MP4.
 
-## Automatic asset population
+## 3. Capacity policy
 
-Users should not manually upload or curate production assets. The intended workflow is:
+The hard storage ceiling is **800 MB (800,000,000 bytes)**.
 
-1. User submits a story and polls/production choices in ChatGPT.
-2. HyperAutomation-TS checks capacity through StorageMason-TS before starting the pipeline.
-3. The pipeline generates assets and stores them directly in ResourceMason-TS with registry records.
-4. The pipeline stores the final MP4 in ResourceMason-TS as well.
-5. If the MP4 is rejected, ChatGPT asks the pipeline to retrieve and reuse the existing registered assets for another render. Unchanged assets are not generated again or duplicated.
+- **700 MB:** issue the first capacity warning.
+- **750 MB:** issue the second capacity warning.
+- **800 MB:** block new permanent asset writes and prevent a new production run from being admitted if its required stored output cannot fit.
 
-ChatGPT controls the workflow through authorized pipeline requests. It does not receive direct repository-level deletion access and cannot bypass the storage engine.
+Capacity checks must account for the actual bytes already stored and the estimated size of incoming images and final MP4 files. A run must not be admitted merely because current usage is below 800 MB; the estimated permanent assets must also fit within the remaining capacity.
 
-## Capacity policy
+Temporary working storage is separate from this 800 MB permanent repository allowance. It must have its own limits and cleanup lifecycle and must not be used to evade the ResourceMason-TS quota.
 
-The project storage ceiling is **800 MB (800,000,000 bytes)**.
+## 4. Ownership boundaries
 
-- At 700 MB: first warning.
-- At 750 MB: second warning.
-- At 800 MB: new asset writes are blocked and the production pipeline is locked before generation/rendering begins.
+| Component | Responsibility |
+|---|---|
+| HATS Director | Story interpretation, production decisions, and generation instructions. |
+| Image-generation component | Produces the required story images. |
+| StereoMason | Generates video-specific speech, SFX, and BGM; hands temporary audio assets to VMTS. |
+| VideoMason-TS (VMTS) | Edits, synchronises, assembles, processes, and exports the final MP4. |
+| ResourceMason-TS | Permanently stores generated production images and user-approved final MP4s, with their records and integrity metadata. |
+| Temporary working storage | Holds transient audio and intermediate production files until approval/cleanup. |
 
-The engine must also reserve enough capacity for the estimated assets, previews, metadata and final MP4 before admitting a run. Usage below 800 MB is not sufficient by itself if the estimated output will not fit. Capacity is measured and enforced by StorageMason-TS; ResourceMason-TS holds the project inventory and authoritative records.
+ResourceMason-TS must remain project-specific. It must not absorb the generation, audio-mixing, video-editing, or temporary-workspace responsibilities of the other components.
 
-## Permanent cleanup — exactly two paths
-
-There is no Trash, recycle bin, soft deletion or restore stage.
-
-1. **Export as ZIP, verify, then permanently delete.** The ZIP must be readable and its inventory/integrity verified before any source files are removed.
-2. **Permanently delete directly** through the authorized pipeline lifecycle.
-
-A failed export or verification must never trigger source deletion. Permanent deletion must preserve the required tombstone, audit evidence and non-reusable Asset ID history. Deletion is always executed by the pipeline/storage engine, never by direct ChatGPT repository access.
-
-## Repository layout and record responsibilities
+## 5. Repository layout and record responsibilities
 
 The established roots remain:
 
-- `assets/` — primary generated/source binaries.
-- `previews/` — preview and derivative binaries.
+- `assets/` — permanent generated/source image binaries and approved final MP4 deliverables.
+- `previews/` — only retained previews/derivatives that are explicitly part of the approved permanent asset record; temporary render previews must remain outside this repository.
 - `registry/schemas/` — authoritative record schemas.
 - `registry/records/` — project asset records.
 - `registry/indexes/` — derived/searchable indexes.
@@ -72,18 +73,31 @@ The established roots remain:
 - `audit/` — append-only audit evidence.
 - `operations/envelopes/` — operation envelopes and lifecycle evidence.
 - `operations/manifests/` and `operations/bulk-results/` — frozen bulk-operation targets and outcomes.
-- `docs/` and `tools/` — contracts, documentation, validators and tests.
+- `docs/` and `tools/` — contracts, documentation, validators, and tests.
 
-Asset IDs follow `PROJECT-STORY-PURPOSE-TYPE-DDMM.SERIAL`. The DDMM segment represents upload/registration date. Complete timestamp and timezone-aware upload date belong in registry metadata. Issued IDs are never reused, including after permanent deletion. Original assets and previews retain linked identity and integrity metadata. Final MP4s must also have stable project/story linkage and traceable registry metadata.
+Asset IDs follow `PROJECT-STORY-PURPOSE-TYPE-DDMM.SERIAL`. The DDMM segment represents the upload/registration date. Complete timestamp and timezone-aware upload date belong in registry metadata. Issued IDs are never reused, including after permanent deletion. Image records and final MP4 records must retain stable project/story linkage and traceable integrity metadata.
 
-## Operational safety and status
+## 6. Lifecycle and approval rules
 
-Production assets, project registration and live provider state remain uninitialized until the separate initialization and integration gates are completed. The repository's validators validate persisted project-specific evidence; they do not independently authenticate a trusted host or prove provider-side deletion. The storage engine owns those runtime guarantees.
+- Generated images are registered as permanent production assets when accepted into the production asset set.
+- Unapproved MP4 exports remain temporary and must not be registered as permanent final deliverables.
+- The final MP4 becomes a permanent ResourceMason-TS asset only after user approval.
+- Temporary audio and intermediate working files are cleared after approval and successful final-MP4 storage.
+- Cleanup must never delete registered source images or the approved final MP4.
+- A failed export, failed upload, or failed integrity verification must not trigger deletion of the only valid copy.
+- Permanent deletion of stored images or approved MP4s requires the authorised lifecycle process and must preserve required tombstones, audit evidence, and non-reusable Asset ID history.
 
-The detailed historical approved plan, checklist, implementation review and milestone record from the former `plans` file are preserved below as a dated archive. Any old Trash/restore wording, old repository-owner references or earlier progress estimate in that historical archive is superseded by the current policy and current repository state stated above.
+## 7. Operational status and change control
 
+The repository's validators and persisted records must be treated as evidence of the checks they actually perform; they must not be described as proof of runtime behaviour that has not been implemented or tested. Production registration, live asset population, and pipeline integration remain gated by their respective implementation and approval steps.
+
+This README is the **current operating summary**. The detailed historical plan and completion checklist below are retained as an archive so they can be reviewed and revised later. Where archived wording conflicts with this current summary — especially references to permanent audio storage, temporary assets in ResourceMason-TS, or StorageMason-TS ownership of this repository's 800 MB quota — the current operating summary above takes precedence.
 
 ---
+
+# Historical plan and completion checklist (archived 2026-12-31)
+
+> Historical reference preserved for future review. It records earlier approved assumptions and implementation checkpoints. It is not the current storage policy. Reconcile or revise it before using it as an implementation specification.
 
 # Historical plan and completion checklist (archived 2026-12-31)
 
